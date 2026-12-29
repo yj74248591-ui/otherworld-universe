@@ -27,12 +27,47 @@ function draw(time) {
   requestAnimationFrame(draw);
 }
 
-function enterUniverse() {
+const landing = document.getElementById("landing");
+const termsPanel = document.getElementById("terms-panel");
+const nicknamePanel = document.getElementById("nickname-panel");
+const termsCheck = document.getElementById("terms-check");
+const termsNext = document.getElementById("terms-next");
+const nicknameInput = document.getElementById("nickname");
+
+function enterUniverse(nickname) {
+  localStorage.setItem("otherworldNickname", nickname);
+  nicknamePanel.hidden = true;
   document.body.classList.add("in-universe");
-  setTimeout(() => document.getElementById("landing").remove(), 450);
+}
+
+function showTerms() {
+  landing.hidden = true;
+  termsPanel.hidden = false;
+}
+
+function continueToNickname() {
+  if (!termsCheck.checked) return;
+  termsPanel.hidden = true;
+  nicknamePanel.hidden = false;
+  nicknameInput.focus();
 }
 
 resize();
 requestAnimationFrame(draw);
 addEventListener("resize", resize);
-document.getElementById("start-button").addEventListener("click", enterUniverse);
+document.getElementById("start-button").addEventListener("click", showTerms);
+termsCheck.addEventListener("change", () => {
+  termsNext.disabled = !termsCheck.checked;
+});
+termsNext.addEventListener("click", continueToNickname);
+nicknameInput.addEventListener("input", () => nicknameInput.setCustomValidity(""));
+document.getElementById("nickname-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const nickname = nicknameInput.value.trim();
+  if (!nickname) {
+    nicknameInput.setCustomValidity("닉네임을 입력해 주세요.");
+    nicknameInput.reportValidity();
+    return;
+  }
+  enterUniverse(nickname);
+});

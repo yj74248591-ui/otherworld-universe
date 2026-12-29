@@ -20,6 +20,36 @@
       </button>
     </main>
 
+    <section class="onboarding-panel" id="terms-panel" role="dialog" aria-modal="true" aria-labelledby="terms-title" hidden>
+      <div class="onboarding-card">
+        <p class="step-label">1 / 이용약관</p>
+        <h1 id="terms-title">탐험 전 약속</h1>
+        <div class="terms-content">
+          <p>Otherworld는 가상의 우주를 둘러보는 체험형 웹사이트입니다. 행성과 세계의 설정은 창작된 콘텐츠입니다.</p>
+          <p>닉네임은 이 브라우저에 저장되며 서버로 전송되지 않습니다. 실명, 연락처 등 개인정보는 입력하지 마세요.</p>
+          <p>서비스와 콘텐츠는 예고 없이 변경되거나 종료될 수 있습니다. 다른 사람에게 피해를 주거나 불법적인 목적으로 이용하지 마세요.</p>
+        </div>
+        <label class="terms-consent">
+          <input id="terms-check" type="checkbox" />
+          <span>이용약관을 읽었으며 동의합니다.</span>
+        </label>
+        <button class="next-button" id="terms-next" type="button" disabled>동의하고 계속 <span aria-hidden="true">↗</span></button>
+      </div>
+    </section>
+
+    <section class="onboarding-panel" id="nickname-panel" role="dialog" aria-modal="true" aria-labelledby="nickname-title" hidden>
+      <div class="onboarding-card">
+        <p class="step-label">2 / 탐험가 등록</p>
+        <h1 id="nickname-title">닉네임 정하기</h1>
+        <p class="nickname-description">우주에서 사용할 이름을 입력해 주세요.</p>
+        <form id="nickname-form">
+          <label class="nickname-label" for="nickname">닉네임</label>
+          <input id="nickname" name="nickname" type="text" maxlength="20" autocomplete="nickname" placeholder="최대 20자" required />
+          <button class="next-button" type="submit">빈 우주로 입장 <span aria-hidden="true">↗</span></button>
+        </form>
+      </div>
+    </section>
+
     <script src="script.js"></script>
   </body>
 </html>

@@ -22,11 +22,9 @@
     uniform sampler2D uNightTexture;
     uniform sampler2D uCloudTexture;
     uniform vec3 uSunPosition;
-    uniform vec3 uCameraPosition;
     uniform vec3 uTint;
     uniform float uIsEarth;
     uniform float uIsBoundary;
-    uniform float uIsAtmosphere;
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vWorldPosition;
@@ -36,12 +34,6 @@
         return;
       }
       vec3 normal = normalize(vNormal);
-      if (uIsAtmosphere > 0.5) {
-        vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
-        float rim = pow(1.0 - max(dot(normal, viewDirection), 0.0), 2.4);
-        gl_FragColor = vec4(0.22, 0.54, 1.0, rim * 0.32);
-        return;
-      }
       float light = dot(normal, normalize(uSunPosition - vWorldPosition));
       float day = smoothstep(-0.12, 0.18, light);
       vec3 surface = texture2D(uTexture, vUv).rgb * uTint;
@@ -405,7 +397,7 @@
       const gl = this.gl;
       const width = this.canvas.width;
       const height = this.canvas.height;
-      const { eye, viewProjection } = this.matrices(camera, width / height);
+      const { viewProjection } = this.matrices(camera, width / height);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0, 0, 0, 0);
@@ -414,9 +406,7 @@
       this.bindMesh(this.glProgram, this.sphere);
       const program = this.glProgram;
       gl.uniform3f(gl.getUniformLocation(program, "uSunPosition"), 0, 0, 0);
-      gl.uniform3f(gl.getUniformLocation(program, "uCameraPosition"), eye[0], eye[1], eye[2]);
       gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 0);
-      gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 0);
       for (const { planet, position } of planetStates) {
         const { transform } = this.modelMatrix(planet, position, timestamp);
         const size = planet.visualRadius;
@@ -434,19 +424,6 @@
         }
         this.setMatrix(program, scaled, viewProjection);
         gl.drawElements(gl.TRIANGLES, this.sphere.indexCount, gl.UNSIGNED_SHORT, 0);
-        if (planet.key === "earth") {
-          const atmosphere = new Float32Array(scaled);
-          for (let index = 0; index < 12; index += 1) atmosphere[index] *= 1.025;
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-          gl.depthMask(false);
-          gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 1);
-          this.setMatrix(program, atmosphere, viewProjection);
-          gl.drawElements(gl.TRIANGLES, this.sphere.indexCount, gl.UNSIGNED_SHORT, 0);
-          gl.depthMask(true);
-          gl.disable(gl.BLEND);
-          gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 0);
-        }
         if (planet.key === "earth" && this.boundaryBuffer && this.boundaryVertexCount) {
           gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 1);
           this.setMatrix(program, scaled, viewProjection);

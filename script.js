@@ -32,20 +32,18 @@ const J2000 = Date.UTC(2000, 0, 1, 12);
 const MAX_JD = 2817152.49999;
 const MAX_SIMULATION_TIME = (MAX_JD - 2440587.5) * DAY_MS;
 const AU_KM = 149597870.7;
-const LIGHT_YEAR_KM = 9460730472580.8;
 const SUN_MU_KM3_S2 = 1.32712440018e11;
 const planets = [
-  { key: "mercury", name: "수성", color: "#b9a998", tint: [1, 1, 1], period: 87.969, rotation: 58.646, obliquity: 0.034, primeMeridian: [329.5988, 6.1385108], visualRadius: 0.18, image: "assets/photos/mercury.jpg", imageTitle: "NASA News Conference on Mercury's Polar Regions", imageCredit: "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington", nasaId: "GSFC_20171208_Archive_e001632", coefficients: [0.38709843, 0, 0.20563661, 0.00002123, 7.00559432, -0.00590158, 252.25166724, 149472.67486623, 77.45771895, 0.15940013, 48.33961819, -0.12214182] },
-  { key: "venus", name: "금성", color: "#e7bd82", tint: [1, 1, 1], period: 224.701, rotation: -243.025, obliquity: 177.36, primeMeridian: [160.20, -1.4813688], visualRadius: 0.25, image: "assets/photos/venus.jpg", imageTitle: "Global view of Venus from Magellan, Pioneer, and Venera data", imageCredit: "NASA/JPL · Venera 13/14 자료 기반 색상 포함", nasaId: "S91-50688", coefficients: [0.72332102, -0.00000026, 0.00676399, -0.00005107, 3.39777545, 0.00043494, 181.97970850, 58517.81560260, 131.76755713, 0.05679648, 76.67261496, -0.27274174] },
-  { key: "earth", name: "지구", color: "#79b9ff", tint: [1, 1, 1], period: 365.256, rotation: 0.99727, obliquity: 23.439, primeMeridian: [190.147, 360.9856235], visualRadius: 0.28, image: "assets/photos/earth.jpg", imageTitle: "Blue Marble 2012", imageCredit: "NASA/NOAA/GSFC/Suomi NPP/VIIRS/Norman Kuring", nasaId: "GSFC_20171208_Archive_e001386", coefficients: [1.00000018, -0.00000003, 0.01673163, -0.00003661, -0.00054346, -0.01337178, 100.46691572, 35999.37306329, 102.93005885, 0.31795260, -5.11260389, -0.24123856] },
-  { key: "mars", name: "화성", color: "#ed866d", tint: [1, 1, 1], period: 686.980, rotation: 1.02596, obliquity: 25.19, primeMeridian: [176.630, 350.89198226], visualRadius: 0.23, image: "assets/photos/mars.jpg", imageTitle: "Rover Panorama Taken Amid Murray Buttes on Mars", imageCredit: "NASA/JPL-Caltech/MSSS", nasaId: "PIA20840", coefficients: [1.52371243, 0.00000097, 0.09336511, 0.00009149, 1.85181869, -0.00724757, -4.56813164, 19140.29934243, -23.91744784, 0.45223625, 49.71320984, -0.26852431] },
-  { key: "jupiter", name: "목성", color: "#e3b88e", tint: [1, 1, 1], period: 4332.589, rotation: 0.41354, obliquity: 3.13, primeMeridian: [284.95, 870.5360000], visualRadius: 0.95, image: "assets/photos/jupiter.jpg", imageTitle: "First Close-up Image of Jupiter from Voyager 1", imageCredit: "NASA/JPL", nasaId: "PIA00029", coefficients: [5.20248019, -0.00002864, 0.04853590, 0.00018026, 1.29861416, -0.00322699, 34.33479152, 3034.90371757, 14.27495244, 0.18199196, 100.29282654, 0.13024619], correction: [-0.00012452, 0.06064060, -0.35635438, 38.35125] },
-  { key: "saturn", name: "토성", color: "#dfce9d", tint: [1, 1, 1], period: 10759.22, rotation: 0.444, obliquity: 26.73, primeMeridian: [38.90, 810.7939024], visualRadius: 0.8, rings: true, image: "assets/photos/saturn.jpg", imageTitle: "Voyager 1 photograph of Saturn", imageCredit: "NASA/Ames Research Center · Voyager 1", nasaId: "ARC-1980-AC80-7003", coefficients: [9.54149883, -0.00003065, 0.05550825, -0.00032044, 2.49424102, 0.00451969, 50.07571329, 1222.11494724, 92.86136063, 0.54179478, 113.63998702, -0.25015002], correction: [0.00025899, -0.13434469, 0.87320147, 38.35125] },
-  { key: "uranus", name: "천왕성", color: "#8edbd5", tint: [1, 1, 1], period: 30688.5, rotation: -0.718, obliquity: 97.77, primeMeridian: [203.81, -501.1600928], visualRadius: 0.8, image: "assets/photos/uranus.jpg", imageTitle: "Uranus as seen by NASA Voyager 2", imageCredit: "NASA/JPL-Caltech", nasaId: "PIA18182", coefficients: [19.18797948, -0.00020455, 0.04685740, -0.00001550, 0.77298127, -0.00180155, 314.20276625, 428.49512595, 172.43404441, 0.09266985, 73.96250215, 0.05739699], correction: [0.00058331, -0.97731848, 0.17689245, 7.67025] },
-  { key: "neptune", name: "해왕성", color: "#7898ed", tint: [1, 1, 1], period: 60182, rotation: 0.671, obliquity: 28.32, primeMeridian: [253.18, 536.3128492], visualRadius: 0.85, image: "assets/photos/neptune.jpg", imageTitle: "Neptune from Voyager 2", imageCredit: "NASA/JPL", nasaId: "PIA01492", coefficients: [30.06952752, 0.00006447, 0.00895439, 0.00000818, 1.77005520, 0.00022400, 304.22289287, 218.46515314, 46.68158724, 0.01009938, 131.78635853, -0.00606302], correction: [-0.00041348, 0.68346318, -0.10162547, 7.67025] }
+  { key: "mercury", name: "수성", color: "#b9a998", tint: [1, 1, 1], period: 87.969, rotation: 58.646, obliquity: 0.034, primeMeridian: [329.5988, 6.1385108], visualRadius: 0.075, image: "assets/photos/mercury.jpg", imageTitle: "NASA News Conference on Mercury's Polar Regions", imageCredit: "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington", nasaId: "GSFC_20171208_Archive_e001632", coefficients: [0.38709843, 0, 0.20563661, 0.00002123, 7.00559432, -0.00590158, 252.25166724, 149472.67486623, 77.45771895, 0.15940013, 48.33961819, -0.12214182] },
+  { key: "venus", name: "금성", color: "#e7bd82", tint: [1, 1, 1], period: 224.701, rotation: -243.025, obliquity: 177.36, primeMeridian: [160.20, -1.4813688], visualRadius: 0.12, image: "assets/photos/venus.jpg", imageTitle: "Global view of Venus from Magellan, Pioneer, and Venera data", imageCredit: "NASA/JPL · Venera 13/14 자료 기반 색상 포함", nasaId: "S91-50688", coefficients: [0.72332102, -0.00000026, 0.00676399, -0.00005107, 3.39777545, 0.00043494, 181.97970850, 58517.81560260, 131.76755713, 0.05679648, 76.67261496, -0.27274174] },
+  { key: "earth", name: "지구", color: "#79b9ff", tint: [1, 1, 1], period: 365.256, rotation: 0.99727, obliquity: 23.439, primeMeridian: [190.147, 360.9856235], visualRadius: 0.14, image: "assets/photos/earth.jpg", imageTitle: "Blue Marble 2012", imageCredit: "NASA/NOAA/GSFC/Suomi NPP/VIIRS/Norman Kuring", nasaId: "GSFC_20171208_Archive_e001386", coefficients: [1.00000018, -0.00000003, 0.01673163, -0.00003661, -0.00054346, -0.01337178, 100.46691572, 35999.37306329, 102.93005885, 0.31795260, -5.11260389, -0.24123856] },
+  { key: "mars", name: "화성", color: "#ed866d", tint: [1, 1, 1], period: 686.980, rotation: 1.02596, obliquity: 25.19, primeMeridian: [176.630, 350.89198226], visualRadius: 0.11, image: "assets/photos/mars.jpg", imageTitle: "Rover Panorama Taken Amid Murray Buttes on Mars", imageCredit: "NASA/JPL-Caltech/MSSS", nasaId: "PIA20840", coefficients: [1.52371243, 0.00000097, 0.09336511, 0.00009149, 1.85181869, -0.00724757, -4.56813164, 19140.29934243, -23.91744784, 0.45223625, 49.71320984, -0.26852431] },
+  { key: "jupiter", name: "목성", color: "#e3b88e", tint: [1, 1, 1], period: 4332.589, rotation: 0.41354, obliquity: 3.13, primeMeridian: [284.95, 870.5360000], visualRadius: 0.28, image: "assets/photos/jupiter.jpg", imageTitle: "First Close-up Image of Jupiter from Voyager 1", imageCredit: "NASA/JPL", nasaId: "PIA00029", coefficients: [5.20248019, -0.00002864, 0.04853590, 0.00018026, 1.29861416, -0.00322699, 34.33479152, 3034.90371757, 14.27495244, 0.18199196, 100.29282654, 0.13024619], correction: [-0.00012452, 0.06064060, -0.35635438, 38.35125] },
+  { key: "saturn", name: "토성", color: "#dfce9d", tint: [1, 1, 1], period: 10759.22, rotation: 0.444, obliquity: 26.73, primeMeridian: [38.90, 810.7939024], visualRadius: 0.23, rings: true, image: "assets/photos/saturn.jpg", imageTitle: "Voyager 1 photograph of Saturn", imageCredit: "NASA/Ames Research Center · Voyager 1", nasaId: "ARC-1980-AC80-7003", coefficients: [9.54149883, -0.00003065, 0.05550825, -0.00032044, 2.49424102, 0.00451969, 50.07571329, 1222.11494724, 92.86136063, 0.54179478, 113.63998702, -0.25015002], correction: [0.00025899, -0.13434469, 0.87320147, 38.35125] },
+  { key: "uranus", name: "천왕성", color: "#8edbd5", tint: [1, 1, 1], period: 30688.5, rotation: -0.718, obliquity: 97.77, primeMeridian: [203.81, -501.1600928], visualRadius: 0.18, image: "assets/photos/uranus.jpg", imageTitle: "Uranus as seen by NASA Voyager 2", imageCredit: "NASA/JPL-Caltech", nasaId: "PIA18182", coefficients: [19.18797948, -0.00020455, 0.04685740, -0.00001550, 0.77298127, -0.00180155, 314.20276625, 428.49512595, 172.43404441, 0.09266985, 73.96250215, 0.05739699], correction: [0.00058331, -0.97731848, 0.17689245, 7.67025] },
+  { key: "neptune", name: "해왕성", color: "#7898ed", tint: [1, 1, 1], period: 60182, rotation: 0.671, obliquity: 28.32, primeMeridian: [253.18, 536.3128492], visualRadius: 0.18, image: "assets/photos/neptune.jpg", imageTitle: "Neptune from Voyager 2", imageCredit: "NASA/JPL", nasaId: "PIA01492", coefficients: [30.06952752, 0.00006447, 0.00895439, 0.00000818, 1.77005520, 0.00022400, 304.22289287, 218.46515314, 46.68158724, 0.01009938, 131.78635853, -0.00606302], correction: [-0.00041348, 0.68346318, -0.10162547, 7.67025] }
 ];
 
-const earth = planets.find((planet) => planet.key === "earth");
 let stars = [];
 let entered = false;
 let simulationTime = Date.now();
@@ -249,16 +247,16 @@ function drawOrbit(context, planet, jd, width, height) {
 function drawSun(context, width, height) {
   const center = project([0, 0, 0], width, height);
   if (center.depth <= 0) return;
-  const glow = context.createRadialGradient(center.x, center.y, 1, center.x, center.y, 60);
+  const glow = context.createRadialGradient(center.x, center.y, 1, center.x, center.y, 34);
   glow.addColorStop(0, "rgba(255,231,171,.95)");
   glow.addColorStop(0.2, "rgba(255,183,91,.38)");
   glow.addColorStop(1, "rgba(255,164,83,0)");
   context.fillStyle = glow;
   context.beginPath();
-  context.arc(center.x, center.y, 60, 0, Math.PI * 2);
+  context.arc(center.x, center.y, 34, 0, Math.PI * 2);
   context.fill();
   context.beginPath();
-  context.arc(center.x, center.y, 15, 0, Math.PI * 2);
+  context.arc(center.x, center.y, 7, 0, Math.PI * 2);
   context.fillStyle = "#fff0b9";
   context.shadowColor = "#ffb650";
   context.shadowBlur = 20;
@@ -350,15 +348,10 @@ function updateTooltip(planet) {
   const jd = julianDay(simulationTime);
   const position = currentPosition(planet, jd);
   const distance = Math.hypot(...position);
-  const earthPosition = currentPosition(earth, jd);
-  const earthDistanceAu = Math.hypot(...position.map((value, index) => value - earthPosition[index]));
-  const earthDistanceKm = earthDistanceAu * AU_KM;
   document.getElementById("tooltip-name").textContent = planet.name;
   document.getElementById("tooltip-period").textContent = `공전 주기　${planet.period.toLocaleString("ko-KR")}일`;
   document.getElementById("tooltip-speed").textContent = `현재 실제 공전 속도　${orbitalSpeed(planet, distance).toFixed(2)} km/s`;
   document.getElementById("tooltip-distance").textContent = `태양 거리　${distance.toFixed(3)} AU`;
-  document.getElementById("tooltip-earth-distance").textContent =
-    `지구와 거리(근사)　~${earthDistanceKm.toLocaleString("ko-KR", { maximumFractionDigits: 0 })} km · ${(earthDistanceKm / LIGHT_YEAR_KM).toFixed(6)}광년 · ${earthDistanceAu.toFixed(3)} AU`;
   const rotation = Math.abs(planet.rotation);
   const direction = planet.rotation < 0 ? "역행 자전" : "순행 자전";
   document.getElementById("tooltip-rotation").textContent = `자전 주기　${rotation.toLocaleString("ko-KR")}일 · ${direction}`;
@@ -789,7 +782,7 @@ function setGalaxyMode(enabled) {
 
 function animate(time) {
   drawStars(time);
-  const elapsed = lastFrameTime === null ? 0 : time - lastFrameTime;
+  const elapsed = lastFrameTime === null ? 0 : Math.min(250, time - lastFrameTime);
   lastFrameTime = time;
   if (entered) {
     simulationTime = Math.min(MAX_SIMULATION_TIME, simulationTime + elapsed * simulationRate);

@@ -12,6 +12,10 @@ const termsCheck = document.getElementById("terms-check");
 const termsNext = document.getElementById("terms-next");
 const nicknameInput = document.getElementById("nickname");
 const tooltip = document.getElementById("planet-tooltip");
+const viewToggle = document.getElementById("view-toggle");
+
+const GALACTIC_ORBIT_SECONDS = 60;
+const GALACTIC_ORBIT_YEARS = 230000000;
 
 const DAY_MS = 86400000;
 const J2000 = Date.UTC(2000, 0, 1, 12);
@@ -29,13 +33,15 @@ const planets = [
 
 let stars = [];
 let entered = false;
-let lastFrame = 0;
 let simulationTime = Date.now();
-let simulationSpeed = 30;
-let camera = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, scale: 13 };
+let camera = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, scale: 25 };
 let drag = null;
 let pointerPosition = null;
 let projectedPlanets = [];
+let selectedPlanet = null;
+let galaxyMode = false;
+let galaxyStartedAt = 0;
+let galaxyStars = [];
 
 function setCanvasSize(canvas, context, width, height) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -51,7 +57,7 @@ function resize() {
   setCanvasSize(sceneCanvas, sceneContext, width, height);
   const mapBounds = minimapCanvas.getBoundingClientRect();
   setCanvasSize(minimapCanvas, minimapContext, mapBounds.width, mapBounds.height);
-  camera.scale = Math.min(camera.scale, Math.max(5, width / 70));
+  camera.scale = Math.min(camera.scale, Math.max(16, width / 35));
   stars = Array.from({ length: Math.min(220, Math.floor(width / 7)) }, () => ({
     x: Math.random() * width,
     y: Math.random() * height,
@@ -59,6 +65,16 @@ function resize() {
     a: Math.random() * 0.7 + 0.15,
     s: Math.random() * 0.012 + 0.003
   }));
+  galaxyStars = Array.from({ length: 520 }, (_, index) => {
+    const angle = index * 2.399963229728653;
+    const radius = Math.sqrt((index + 0.5) / 520) * 68;
+    return {
+      x: radius * Math.cos(angle),
+      y: radius * Math.sin(angle) * 0.58,
+      radius: Math.random() * 1.4 + 0.25,
+      alpha: Math.random() * 0.55 + 0.12
+    };
+  });
 }
 
 function drawStars(time) {
@@ -164,7 +180,7 @@ function drawOrbit(context, planet, jd, width, height) {
 }
 
 function drawPlanet(context, planet, point, projected, hovered) {
-  const radius = planet.radius * Math.max(0.72, Math.min(1.4, projected.perspective));
+  const radius = Math.max(7, planet.radius * 1.65 * Math.max(0.72, Math.min(1.4, projected.perspective)));
   context.save();
   context.shadowColor = planet.color;
   context.shadowBlur = hovered ? 22 : 11;
@@ -208,7 +224,7 @@ function drawSun(context, width, height) {
   context.fill();
   context.shadowBlur = 0;
   context.fillStyle = "#f5ddb3";
-  context.font = '11px "DM Mono", monospace';
+  context.font = '11px "DM Mono", "Malgun Gothic", sans-serif';
   context.fillText("태양 · 원점", center.x + 12, center.y - 12);
 }
 
@@ -216,7 +232,8 @@ function formatDate(timestamp) {
   const date = new Date(timestamp);
   const year = date.getUTCFullYear();
   const yearText = year <= 0 ? `기원전 ${1 - year}년` : `${year}년`;
-  return `${yearText} ${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일`;
+  const time = date.toLocaleTimeString("ko-KR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  return `${yearText} ${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 · ${time} UTC`;
 }
 
 function drawMinimap(jd) {
@@ -266,8 +283,8 @@ function dayPhase(planet, timestamp) {
   return `추정 태양시 ${Math.floor(hours).toString().padStart(2, "0")}시 · ${phase}`;
 }
 
-function updateTooltip(planet, position) {
-  if (!planet || !position) {
+function updateTooltip(planet) {
+  if (!planet) {
     tooltip.hidden = true;
     return;
   }
@@ -278,8 +295,13 @@ function updateTooltip(planet, position) {
   document.getElementById("tooltip-distance").textContent = `태양 거리　${distance.toFixed(3)} AU`;
   document.getElementById("tooltip-dayphase").textContent = dayPhase(planet, simulationTime);
   tooltip.hidden = false;
-  tooltip.style.left = `${Math.min(position.x + 18, window.innerWidth - 246)}px`;
-  tooltip.style.top = `${Math.min(position.y + 18, window.innerHeight - 154)}px`;
+}
+
+function hitTestPlanet(x, y) {
+  return projectedPlanets
+    .map((item) => ({ item, distance: Math.hypot(item.x - x, item.y - y) }))
+    .filter(({ item, distance }) => distance <= item.radius + 12)
+    .sort((a, b) => a.distance - b.distance)[0]?.item ?? null;
 }
 
 function drawScene() {
@@ -291,40 +313,150 @@ function drawScene() {
   drawSun(sceneContext, width, height);
   projectedPlanets = planets.map((planet) => {
     const point = currentPosition(planet, jd);
-    return { planet, ...drawPlanet(sceneContext, planet, point, project(point, width, height), false) };
+    const projected = project(point, width, height);
+    return { planet, point, ...projected, radius: Math.max(7, planet.radius * 1.65 * Math.max(0.72, Math.min(1.4, projected.perspective))) };
   });
-  if (pointerPosition && !drag) {
-    const hit = projectedPlanets
-      .map((item) => ({ item, distance: Math.hypot(item.x - pointerPosition.x, item.y - pointerPosition.y) }))
-      .filter(({ item, distance }) => distance <= item.radius + 9)
-      .sort((a, b) => a.distance - b.distance)[0];
-    if (hit) {
-      const item = hit.item;
-      drawPlanet(sceneContext, item.planet, item.point, item, true);
+  const hovered = pointerPosition && !drag ? hitTestPlanet(pointerPosition.x, pointerPosition.y) : null;
+  for (const item of projectedPlanets) {
+    const isHovered = hovered === item;
+    const isSelected = selectedPlanet === item.planet;
+    drawPlanet(sceneContext, item.planet, item.point, item, isHovered || isSelected);
+    if (isSelected || (isHovered && !selectedPlanet)) {
       sceneContext.fillStyle = "#f5f0ff";
-      sceneContext.font = '11px "DM Mono", monospace';
-      sceneContext.fillText(item.planet.name, item.x + item.radius + 8, item.y - item.radius - 5);
-      updateTooltip(item.planet, pointerPosition);
-    } else {
-      updateTooltip(null, null);
+      sceneContext.font = '600 12px system-ui, "Malgun Gothic", sans-serif';
+      sceneContext.fillText(item.planet.name, item.x + item.radius + 9, item.y - item.radius - 6);
     }
-  } else if (!drag) {
-    updateTooltip(null, null);
   }
+  updateTooltip(selectedPlanet);
   drawMinimap(jd);
   setCoordinates();
   document.getElementById("simulation-date").textContent =
-    `${formatDate(simulationTime)} · ${simulationSpeed.toLocaleString("ko-KR")}일/초`;
+    formatDate(simulationTime);
+}
+
+function drawGalaxyScene(time) {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  sceneContext.clearRect(0, 0, width, height);
+
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const orbitRadius = Math.min(width, height) * 0.32;
+  const verticalScale = 0.58;
+  const scale = orbitRadius / 26.6;
+  const angle = ((time - galaxyStartedAt) / 1000 / GALACTIC_ORBIT_SECONDS) * Math.PI * 2;
+  const galaxyX = centerX - Math.cos(angle) * orbitRadius;
+  const galaxyY = centerY - Math.sin(angle) * orbitRadius * verticalScale;
+
+  const halo = sceneContext.createRadialGradient(galaxyX, galaxyY, 0, galaxyX, galaxyY, scale * 68);
+  halo.addColorStop(0, "rgba(255,220,175,.34)");
+  halo.addColorStop(0.12, "rgba(221,174,255,.2)");
+  halo.addColorStop(0.42, "rgba(102,122,218,.09)");
+  halo.addColorStop(1, "rgba(48,62,120,0)");
+  sceneContext.fillStyle = halo;
+  sceneContext.fillRect(0, 0, width, height);
+
+  sceneContext.save();
+  sceneContext.globalCompositeOperation = "screen";
+  for (let arm = 0; arm < 4; arm += 1) {
+    sceneContext.beginPath();
+    for (let step = 0; step <= 140; step += 1) {
+      const radius = 2 + step / 140 * 65;
+      const spiralAngle = arm * Math.PI / 2 + radius * 0.105;
+      const x = galaxyX + Math.cos(spiralAngle) * radius * scale;
+      const y = galaxyY + Math.sin(spiralAngle) * radius * scale * verticalScale;
+      if (step === 0) sceneContext.moveTo(x, y);
+      else sceneContext.lineTo(x, y);
+    }
+    sceneContext.strokeStyle = arm % 2 ? "rgba(130,162,255,.12)" : "rgba(228,175,255,.14)";
+    sceneContext.lineWidth = scale * 2.1;
+    sceneContext.lineCap = "round";
+    sceneContext.stroke();
+    sceneContext.strokeStyle = "rgba(224,219,255,.18)";
+    sceneContext.lineWidth = Math.max(1, scale * 0.34);
+    sceneContext.stroke();
+  }
+  sceneContext.restore();
+
+  sceneContext.save();
+  sceneContext.setLineDash([4, 8]);
+  sceneContext.beginPath();
+  sceneContext.ellipse(galaxyX, galaxyY, orbitRadius, orbitRadius * verticalScale, 0, 0, Math.PI * 2);
+  sceneContext.strokeStyle = "rgba(255,216,158,.42)";
+  sceneContext.lineWidth = 1.5;
+  sceneContext.stroke();
+  sceneContext.restore();
+
+  for (const star of galaxyStars) {
+    const x = galaxyX + star.x * scale;
+    const y = galaxyY + star.y * scale;
+    if (x < -3 || x > width + 3 || y < -3 || y > height + 3) continue;
+    sceneContext.beginPath();
+    sceneContext.arc(x, y, star.radius, 0, Math.PI * 2);
+    sceneContext.fillStyle = `rgba(228,225,255,${star.alpha})`;
+    sceneContext.fill();
+  }
+
+  const core = sceneContext.createRadialGradient(galaxyX, galaxyY, 1, galaxyX, galaxyY, scale * 11);
+  core.addColorStop(0, "rgba(255,244,215,.92)");
+  core.addColorStop(0.12, "rgba(255,211,174,.48)");
+  core.addColorStop(1, "rgba(255,189,147,0)");
+  sceneContext.fillStyle = core;
+  sceneContext.beginPath();
+  sceneContext.arc(galaxyX, galaxyY, scale * 11, 0, Math.PI * 2);
+  sceneContext.fill();
+  sceneContext.beginPath();
+  sceneContext.arc(galaxyX, galaxyY, Math.max(3, scale * 0.8), 0, Math.PI * 2);
+  sceneContext.fillStyle = "#fff2d8";
+  sceneContext.fill();
+
+  const sunGlow = sceneContext.createRadialGradient(centerX, centerY, 1, centerX, centerY, 28);
+  sunGlow.addColorStop(0, "rgba(255,241,192,.95)");
+  sunGlow.addColorStop(0.2, "rgba(255,187,100,.42)");
+  sunGlow.addColorStop(1, "rgba(255,164,83,0)");
+  sceneContext.fillStyle = sunGlow;
+  sceneContext.beginPath();
+  sceneContext.arc(centerX, centerY, 28, 0, Math.PI * 2);
+  sceneContext.fill();
+  sceneContext.beginPath();
+  sceneContext.arc(centerX, centerY, 5.5, 0, Math.PI * 2);
+  sceneContext.fillStyle = "#fff1bc";
+  sceneContext.shadowColor = "#ffb650";
+  sceneContext.shadowBlur = 18;
+  sceneContext.fill();
+  sceneContext.shadowBlur = 0;
+
+  sceneContext.font = '600 12px system-ui, "Malgun Gothic", sans-serif';
+  sceneContext.fillStyle = "#fff2d8";
+  sceneContext.fillText("은하 중심", galaxyX + 12, galaxyY - 12);
+  sceneContext.fillStyle = "#fff1bc";
+  sceneContext.fillText("태양", centerX + 12, centerY - 10);
+}
+
+function setGalaxyMode(enabled) {
+  galaxyMode = enabled;
+  galaxyStartedAt = performance.now();
+  universeScreen.classList.toggle("galaxy-mode", enabled);
+  document.getElementById("scene-eyebrow").textContent = enabled
+    ? "은하수 탐사 · 태양의 은하 공전"
+    : "태양계 탐사 · 태양 중심 좌표";
+  document.getElementById("scene-title").textContent = enabled ? "우리 은하" : "태양계 지도";
+  document.getElementById("scene-caption").textContent = enabled
+    ? `은하 중심을 도는 태양 · 시각화 속도 ${GALACTIC_ORBIT_SECONDS}초/1회전 · 은하 형태는 개념도`
+    : "기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성 크기 확대 표시";
+  document.getElementById("galaxy-period").textContent =
+    `실제 공전 주기 약 ${GALACTIC_ORBIT_YEARS.toLocaleString("ko-KR")}년`;
+  viewToggle.innerHTML = enabled
+    ? '태양계로 돌아가기 <span aria-hidden="true">↙</span>'
+    : '태양 공전 보기 <span aria-hidden="true">↗</span>';
 }
 
 function animate(time) {
-  const deltaSeconds = lastFrame ? Math.min((time - lastFrame) / 1000, 0.1) : 0;
-  lastFrame = time;
   drawStars(time);
   if (entered) {
-    const nextTime = simulationTime + deltaSeconds * simulationSpeed * DAY_MS;
-    simulationTime = Math.min(nextTime, (MAX_JD - 2440587.5) * DAY_MS);
-    drawScene();
+    simulationTime = Math.min(Date.now(), (MAX_JD - 2440587.5) * DAY_MS);
+    if (galaxyMode) drawGalaxyScene(time);
+    else drawScene();
   }
   requestAnimationFrame(animate);
 }
@@ -385,13 +517,17 @@ document.getElementById("nickname-form").addEventListener("submit", (event) => {
   }
   enterUniverse(nickname);
 });
-document.getElementById("time-speed").addEventListener("change", (event) => {
-  simulationSpeed = Number(event.currentTarget.value);
+viewToggle.addEventListener("click", () => {
+  setGalaxyMode(!galaxyMode);
+});
+document.getElementById("planet-info-close").addEventListener("click", () => {
+  selectedPlanet = null;
+  updateTooltip(null);
 });
 sceneCanvas.addEventListener("contextmenu", (event) => event.preventDefault());
 sceneCanvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 && event.button !== 2) return;
-  drag = { button: event.button, x: event.clientX, y: event.clientY };
+  drag = { button: event.button, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
   sceneCanvas.setPointerCapture(event.pointerId);
   sceneCanvas.classList.add(event.button === 2 ? "is-panning" : "is-rotating");
 });
@@ -400,6 +536,7 @@ sceneCanvas.addEventListener("pointermove", (event) => {
   if (!drag) return;
   const deltaX = event.clientX - drag.x;
   const deltaY = event.clientY - drag.y;
+  if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5) drag.moved = true;
   if (drag.button === 2) {
     panCamera(deltaX, deltaY);
   } else {
@@ -411,19 +548,24 @@ sceneCanvas.addEventListener("pointermove", (event) => {
 });
 function endDrag(event) {
   if (!drag) return;
+  const wasClick = event.type === "pointerup" && drag.button === 0 && !drag.moved;
   drag = null;
   sceneCanvas.classList.remove("is-panning", "is-rotating");
   if (sceneCanvas.hasPointerCapture(event.pointerId)) sceneCanvas.releasePointerCapture(event.pointerId);
+  if (wasClick) {
+    const hit = hitTestPlanet(event.clientX, event.clientY);
+    selectedPlanet = hit ? hit.planet : null;
+    updateTooltip(selectedPlanet);
+  }
 }
 sceneCanvas.addEventListener("pointerup", endDrag);
 sceneCanvas.addEventListener("pointercancel", endDrag);
 sceneCanvas.addEventListener("pointerleave", () => {
   if (!drag) {
     pointerPosition = null;
-    updateTooltip(null, null);
   }
 });
 sceneCanvas.addEventListener("wheel", (event) => {
   event.preventDefault();
-  camera.scale = Math.max(5, Math.min(48, camera.scale * Math.exp(-event.deltaY * 0.001)));
+  camera.scale = Math.max(8, Math.min(80, camera.scale * Math.exp(-event.deltaY * 0.001)));
 }, { passive: false });

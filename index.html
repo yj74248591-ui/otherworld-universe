@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=solar-map-1" />
+    <link rel="stylesheet" href="styles.css?v=solar-map-2" />
   </head>
   <body>
     <div class="noise"></div>
@@ -24,12 +24,14 @@
       <canvas id="solar-scene" aria-label="마우스로 탐색하는 3D 태양계 지도"></canvas>
       <header class="scene-header">
         <div>
-          <p class="scene-eyebrow">태양계 탐사 · 태양 중심 좌표</p>
-          <h1>태양계 지도</h1>
-          <p class="scene-caption">기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성 크기 확대 표시</p>
+          <p class="scene-eyebrow" id="scene-eyebrow">태양계 탐사 · 태양 중심 좌표</p>
+          <h1 id="scene-title">태양계 지도</h1>
+          <p class="scene-caption" id="scene-caption">기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성 크기 확대 표시</p>
         </div>
         <div class="explorer-badge"><span class="status-dot"></span><span id="explorer-name">탐험가</span></div>
       </header>
+
+      <button class="view-toggle" id="view-toggle" type="button">태양 공전 보기 <span aria-hidden="true">↗</span></button>
 
       <aside class="minimap-card" aria-label="태양계 전체 미니맵">
         <div class="minimap-heading"><span>태양계 전체</span><span>위에서 본 모습</span></div>
@@ -46,24 +48,25 @@
       </div>
 
       <div class="time-card">
-        <label for="time-speed">시뮬레이션 속도</label>
-        <select id="time-speed">
-          <option value="10">10일 / 초</option>
-          <option value="30" selected>30일 / 초</option>
-          <option value="100">100일 / 초</option>
-          <option value="365">365일 / 초</option>
-          <option value="3650">3,650일 / 초</option>
-        </select>
+        <span class="time-label">시뮬레이션 시각 · 실제 시간</span>
         <span id="simulation-date"></span>
       </div>
 
-      <div class="planet-tooltip" id="planet-tooltip" role="status" hidden>
+      <aside class="planet-tooltip" id="planet-tooltip" aria-label="선택한 행성 정보" aria-live="polite" hidden>
+        <button class="planet-info-close" id="planet-info-close" type="button" aria-label="행성 선택 해제">×</button>
         <strong id="tooltip-name"></strong>
         <span id="tooltip-period"></span>
         <span id="tooltip-distance"></span>
         <span id="tooltip-dayphase"></span>
-        <small>자전 위상으로 계산한 추정값</small>
-      </div>
+        <small>공개 근사 궤도 요소와 자전 위상으로 계산한 시각화 추정값입니다.</small>
+      </aside>
+
+      <aside class="galaxy-info" id="galaxy-info" aria-label="태양의 은하 공전 정보">
+        <strong>우리 은하 속 태양</strong>
+        <span>은하 중심에서 약 26,000광년 · 공전 속도 약 220km/s</span>
+        <span id="galaxy-period">실제 공전 주기 약 2억 3천만 년</span>
+        <small>이 화면은 60초에 1회전하는 가속 시각화이며, 실제 시간·거리·은하 형태의 비율과 다릅니다.</small>
+      </aside>
     </section>
 
     <section class="onboarding-panel" id="terms-panel" role="dialog" aria-modal="true" aria-labelledby="terms-title" hidden>
@@ -71,7 +74,7 @@
         <p class="step-label">1 / 이용약관</p>
         <h1 id="terms-title">탐험 전 약속</h1>
         <div class="terms-content">
-          <p>Otherworld는 태양계의 근사 궤도와 행성 위치를 시뮬레이션으로 둘러보는 체험형 웹사이트입니다. 행성 크기와 낮·밤 표시는 이해를 돕기 위한 시각적 근사입니다.</p>
+          <p>Otherworld는 NASA/JPL 공개 근사 궤도 요소를 참고해 태양계와 은하를 시각화하는 체험형 웹사이트입니다. NASA/JPL의 공식 천문력이나 항법 자료가 아니며, 행성 크기·궤도와 낮·밤 표시는 이해를 돕기 위한 근사 표현입니다.</p>
           <p>닉네임은 이 브라우저에 저장되며 서버로 전송되지 않습니다. 실명, 연락처 등 개인정보는 입력하지 마세요.</p>
           <p>서비스와 콘텐츠는 예고 없이 변경되거나 종료될 수 있습니다. 다른 사람에게 피해를 주거나 불법적인 목적으로 이용하지 마세요.</p>
         </div>
@@ -96,6 +99,6 @@
       </div>
     </section>
 
-    <script src="script.js?v=solar-map-1"></script>
+    <script src="script.js?v=solar-map-2"></script>
   </body>
 </html>

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=solar-map-2" />
+    <link rel="stylesheet" href="styles.css?v=planet-globe-4" />
   </head>
   <body>
     <div class="noise"></div>
@@ -21,6 +21,7 @@
     </main>
 
     <section class="universe-screen" id="universe-screen" aria-label="3D 태양계 탐사 지도" hidden>
+      <canvas id="planet-globe" aria-label="텍스처와 조명이 적용된 3D 행성"></canvas>
       <canvas id="solar-scene" aria-label="마우스로 탐색하는 3D 태양계 지도"></canvas>
       <header class="scene-header">
         <div>
@@ -36,10 +37,10 @@
       <aside class="minimap-card" aria-label="태양계 전체 미니맵">
         <div class="minimap-heading"><span>태양계 전체</span><span>위에서 본 모습</span></div>
         <canvas id="solar-minimap" aria-label="행성 궤도 미니맵"></canvas>
-        <div class="minimap-footer">표시 크기 확대 · 궤도 반지름 비율 유지</div>
+        <div class="minimap-footer">행성을 클릭해 확대 · 표시 크기 확대 · 궤도 반지름 비율 유지</div>
       </aside>
 
-      <div class="scene-hint"><span class="hint-mouse">우클릭 + 드래그</span> 이동 <span class="hint-divider">·</span> 드래그 회전 <span class="hint-divider">·</span> 휠 확대/축소</div>
+      <div class="scene-hint"><span class="hint-mouse">행성 클릭</span> 선택·확대 <span class="hint-divider">·</span> 표면 클릭 현지 태양시 <span class="hint-divider">·</span> 드래그 회전 <span class="hint-divider">·</span> 우클릭 이동·휠 확대</div>
 
       <div class="coordinate-card" aria-live="polite">
         <span class="coordinate-label">시야 중심 · 태양 기준</span>
@@ -48,18 +49,44 @@
       </div>
 
       <div class="time-card">
-        <span class="time-label">시뮬레이션 시각 · 실제 시간</span>
+        <label class="time-label" for="time-rate">시뮬레이션 속도</label>
+        <select id="time-rate" aria-label="시뮬레이션 속도">
+          <option value="1">실시간 · 1초/초</option>
+          <option value="2592000">30일/초</option>
+        </select>
         <span id="simulation-date"></span>
+        <span class="time-clock-note">국가 시계는 실제 현재 시각</span>
       </div>
 
       <aside class="planet-tooltip" id="planet-tooltip" aria-label="선택한 행성 정보" aria-live="polite" hidden>
         <button class="planet-info-close" id="planet-info-close" type="button" aria-label="행성 선택 해제">×</button>
         <strong id="tooltip-name"></strong>
+        <div class="planet-photo-frame">
+          <img id="planet-photo" alt="" hidden />
+          <span id="planet-photo-status" role="status">행성 사진을 불러오는 중…</span>
+        </div>
+        <a id="planet-photo-credit" class="planet-photo-credit" target="_blank" rel="noreferrer noopener"></a>
+        <div class="planet-data-credits" aria-label="행성, 궤도, 국가 및 시간대 자료 출처">
+          <small>3D 텍스처: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer noopener">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer noopener">CC BY 4.0 이용 조건</a></small>
+          <small>공전 요소: <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noreferrer noopener">NASA/JPL 근사 행성 위치</a></small>
+          <small>국가 경계: <a href="https://github.com/nvkelso/natural-earth-vector/tree/9380cca83db5f9aef52d5e762765100745f84b27" target="_blank" rel="noreferrer noopener">Natural Earth</a> · <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer noopener">공공 영역 조건</a></small>
+          <small>시간대: <a href="https://github.com/vvo/tzdb/tree/b2dba495984e928f10ecb13906940e6e1d88d481" target="_blank" rel="noreferrer noopener">@vvo/tzdb</a> · <a href="assets/data/tzdb-MIT-LICENSE.txt">MIT 라이선스</a></small>
+        </div>
         <span id="tooltip-period"></span>
+        <span id="tooltip-speed"></span>
         <span id="tooltip-distance"></span>
+        <span id="tooltip-rotation"></span>
         <span id="tooltip-dayphase"></span>
-        <small>공개 근사 궤도 요소와 자전 위상으로 계산한 시각화 추정값입니다.</small>
+        <small id="planet-texture-status" role="status"></small>
+        <div class="earth-time-controls" id="earth-time-controls" hidden>
+          <label for="timezone-country">지구 · 국가별 실제 현지 시각</label>
+          <select id="timezone-country" aria-label="국가 선택"></select>
+          <div class="country-clocks" id="country-clocks" aria-live="polite"></div>
+          <small id="earth-data-status" role="status">국가 경계와 시간대 자료를 불러오는 중…</small>
+        </div>
+        <small class="planet-approximation">공전은 NASA/JPL 근사 궤도 요소를 사용합니다. 행성 크기와 거리는 시각화를 위해 과장했습니다. 현지 태양시는 IAU 자전 위상과 단순화한 축 기울기 기반 추정이며 시민 시각이 아닙니다.</small>
       </aside>
+      <div class="scene-asset-status" id="scene-asset-status" role="status" aria-live="polite">3D 행성 자산을 불러오는 중…</div>
 
       <aside class="galaxy-info" id="galaxy-info" aria-label="태양의 은하 공전 정보">
         <strong>우리 은하 속 태양</strong>
@@ -74,9 +101,9 @@
         <p class="step-label">1 / 이용약관</p>
         <h1 id="terms-title">탐험 전 약속</h1>
         <div class="terms-content">
-          <p>Otherworld는 NASA/JPL 공개 근사 궤도 요소를 참고해 태양계와 은하를 시각화하는 체험형 웹사이트입니다. NASA/JPL의 공식 천문력이나 항법 자료가 아니며, 행성 크기·궤도와 낮·밤 표시는 이해를 돕기 위한 근사 표현입니다.</p>
+          <p>Otherworld는 NASA/JPL 공개 근사 궤도 요소를 참고해 태양계와 은하를 시각화하는 체험형 웹사이트입니다. NASA/JPL과 무관한 독립 프로젝트이며, 공식 천문력이나 항법 자료가 아닙니다. 행성 크기·궤도와 낮·밤 표시는 이해를 돕기 위한 근사 표현입니다.</p>
           <p>닉네임은 이 브라우저에 저장되며 서버로 전송되지 않습니다. 실명, 연락처 등 개인정보는 입력하지 마세요.</p>
-          <p>서비스와 콘텐츠는 예고 없이 변경되거나 종료될 수 있습니다. 다른 사람에게 피해를 주거나 불법적인 목적으로 이용하지 마세요.</p>
+          <p>이미지와 지도 자료에는 각 출처와 이용 조건을 표시합니다. 자료의 이용 가능성이나 법률상 적합성을 보증하지 않습니다. 서비스와 콘텐츠는 예고 없이 변경되거나 종료될 수 있습니다. 다른 사람에게 피해를 주거나 불법적인 목적으로 이용하지 마세요.</p>
         </div>
         <label class="terms-consent">
           <input id="terms-check" type="checkbox" />
@@ -99,6 +126,7 @@
       </div>
     </section>
 
-    <script src="script.js?v=solar-map-2"></script>
+    <script src="renderer.js?v=planet-globe-3"></script>
+    <script src="script.js?v=planet-globe-3"></script>
   </body>
 </html>

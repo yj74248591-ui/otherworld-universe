@@ -60,7 +60,7 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
 
 .onboarding-panel {
   position: fixed;
-  z-index: 4;
+  z-index: 6;
   inset: 0;
   display: grid;
   place-items: center;
@@ -123,3 +123,133 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
 }
 .next-button:hover:not(:disabled) { background: #e1d2f3; }
 .next-button:disabled { cursor: not-allowed; opacity: .38; }
+
+.universe-screen {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 48% 48%, rgba(39,31,58,.22), transparent 48%),
+    linear-gradient(180deg, rgba(8,7,15,.18), rgba(8,7,15,.22));
+}
+#solar-scene { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#solar-scene.is-panning { cursor: grabbing; }
+#solar-scene.is-rotating { cursor: grabbing; }
+.scene-header {
+  position: absolute;
+  top: 30px;
+  left: 36px;
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  pointer-events: none;
+}
+.scene-eyebrow, .coordinate-label, .coordinate-note, .minimap-footer, .time-card label, .scene-caption {
+  color: #aaa4b5;
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+.scene-eyebrow { margin: 0 0 9px; color: #c7b4e2; }
+.scene-header h1 { margin: 0; font-size: clamp(20px, 3vw, 28px); font-weight: 600; letter-spacing: -.06em; }
+.scene-caption { margin: 8px 0 0; color: #8f899c; font-size: 9px; }
+.explorer-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(16,14,25,.72);
+  color: #d8d2df;
+  font-size: 10px;
+}
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: #91d4bd; box-shadow: 0 0 9px #91d4bd; }
+.minimap-card, .coordinate-card, .time-card {
+  position: absolute;
+  border: 1px solid rgba(226,214,245,.14);
+  background: rgba(13,11,22,.78);
+  box-shadow: 0 12px 44px rgba(0,0,0,.22);
+  backdrop-filter: blur(12px);
+}
+.minimap-card { top: 28px; right: 28px; width: 230px; padding: 13px 14px 10px; pointer-events: none; }
+.minimap-heading { display: flex; justify-content: space-between; align-items: baseline; color: #e4dfea; font-size: 11px; }
+.minimap-heading span:last-child { color: #928b9d; font: 9px "DM Mono", monospace; }
+#solar-minimap { display: block; width: 100%; height: 156px; margin-top: 5px; }
+.minimap-footer { margin-top: 2px; color: #888193; font-size: 9px; line-height: 1.7; }
+.scene-hint {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+  padding: 8px 12px;
+  transform: translate(-50%, 115px);
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(13,11,22,.48);
+  color: #938da0;
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hint-mouse { color: #d1c3e6; }
+.hint-divider { padding: 0 5px; color: #655d70; }
+.coordinate-card { bottom: 26px; left: 28px; display: grid; gap: 7px; min-width: 250px; padding: 13px 15px; pointer-events: none; }
+.coordinate-label { color: #c9b7e3; }
+.coordinate-card strong { color: #f1edf6; font: 12px "DM Mono", monospace; }
+.coordinate-note { color: #858092; font-size: 9px; }
+.time-card { right: 28px; bottom: 26px; display: grid; grid-template-columns: auto auto; align-items: center; gap: 8px 12px; min-width: 230px; padding: 12px 14px; }
+.time-card label { color: #c9b7e3; }
+.time-card select {
+  max-width: 132px;
+  padding: 5px 7px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 0;
+  outline: none;
+  background: #171320;
+  color: #ede8f3;
+  font: 10px "DM Mono", monospace;
+}
+.time-card select:focus { border-color: var(--violet); }
+#simulation-date { grid-column: 1 / -1; color: #918a9d; font: 9px "DM Mono", monospace; }
+.planet-tooltip {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  gap: 7px;
+  width: 218px;
+  padding: 13px 14px;
+  border: 1px solid rgba(226,214,245,.22);
+  background: rgba(16,13,27,.94);
+  box-shadow: 0 16px 50px rgba(0,0,0,.42);
+  color: #d6d0df;
+  font: 10px "DM Mono", monospace;
+  pointer-events: none;
+}
+.planet-tooltip strong { margin-bottom: 1px; color: #f5f0fb; font: 600 14px "Manrope", sans-serif; }
+.planet-tooltip small { color: #898294; font-size: 9px; }
+
+@media (max-width: 700px) {
+  .scene-header { top: 18px; left: 18px; }
+  .scene-caption { max-width: 220px; line-height: 1.5; }
+  .explorer-badge { display: none; }
+  .minimap-card { top: auto; right: 12px; bottom: 122px; width: 150px; padding: 9px; }
+  #solar-minimap { height: 106px; }
+  .minimap-heading { font-size: 9px; }
+  .minimap-heading span:last-child { font-size: 8px; }
+  .minimap-footer { font-size: 8px; }
+  .scene-hint { top: auto; bottom: 102px; left: 14px; transform: none; font-size: 9px; }
+  .coordinate-card { bottom: 14px; left: 12px; min-width: 0; padding: 10px; gap: 5px; }
+  .coordinate-card strong { font-size: 9px; }
+  .coordinate-label, .coordinate-note { font-size: 8px; }
+  .time-card { right: 12px; bottom: 14px; min-width: 0; gap: 6px; padding: 9px; }
+  .time-card label, .time-card select { font-size: 9px; }
+  #simulation-date { font-size: 8px; }
+}
+@media (max-width: 430px) {
+  .minimap-card { bottom: 150px; }
+  .scene-hint { max-width: 55vw; white-space: normal; line-height: 1.6; }
+  .coordinate-card { max-width: 47vw; }
+  .coordinate-card strong { font-size: 8px; }
+  .time-card { max-width: 46vw; grid-template-columns: 1fr; }
+  .time-card select { width: 100%; max-width: none; }
+}

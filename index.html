@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090611" />
+    <title>Otherworld — Universe Archives</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="noise"></div>
+    <canvas id="stars"></canvas>
+
+    <nav class="nav">
+      <a class="brand" href="#" aria-label="Otherworld home">
+        <span class="brand-mark"></span>
+        <span>OTHERWORLD</span>
+      </a>
+      <div class="nav-links">
+        <a class="active" href="#archive">Archive</a>
+        <a href="#about">Protocol</a>
+        <button class="nav-index" type="button" aria-label="Open universe index">Index <span>03</span></button>
+      </div>
+    </nav>
+
+    <main id="archive">
+      <section class="hero">
+        <div class="eyebrow"><span></span> DEEP SPACE OBSERVATORY / 2091</div>
+        <h1>Reality is<br /><em>not singular.</em></h1>
+        <p class="lede">Explore destinations beyond<br />the edges of known existence.</p>
+
+        <div class="coordinates">
+          <div><span>Current position</span><strong id="coords">RA 23H 14M / DEC +18°</strong></div>
+          <div><span>Parallel worlds</span><strong>18 DISCOVERED</strong></div>
+        </div>
+      </section>
+
+      <section class="universe-stage" aria-label="Interactive universe map">
+        <div class="orbit orbit-a"></div>
+        <div class="orbit orbit-b"></div>
+        <div class="orbit orbit-c"></div>
+        <div class="planet-wrap" id="planet">
+          <div class="planet">
+            <div class="planet-glow"></div>
+            <div class="planet-surface"></div>
+            <div class="ring ring-1"></div>
+            <div class="ring ring-2"></div>
+          </div>
+        </div>
+
+        <article class="destination-card" id="destination">
+          <div class="card-top">
+            <span>ACTIVE DESTINATION</span>
+            <span id="world-id">OW–091</span>
+          </div>
+          <div class="card-main">
+            <p>02 / 07</p>
+            <h2 id="world-name">Kepler-186f</h2>
+            <div class="meta">
+              <span>Habitable zone</span>
+              <span id="world-distance">582 ly</span>
+            </div>
+          </div>
+          <button class="enter" type="button" id="enter-world">
+            Enter world
+            <span>↗</span>
+          </button>
+        </article>
+      </section>
+
+      <aside class="side-label">AXIS / <strong id="axis">−04.18</strong></aside>
+      <button class="scroll-cue" type="button" onclick="document.querySelector('#about').scrollIntoView({behavior:'smooth'})">
+        <span>Scroll to discover</span>
+        <i>↓</i>
+      </button>
+    </main>
+
+    <section class="protocol" id="about">
+      <p class="section-number">01 — THE PROTOCOL</p>
+      <h2>Every choice creates<br />a <em>new universe.</em></h2>
+      <button class="begin" type="button" id="begin">Begin exploration <span>↗</span></button>
+    </section>
+
+    <script src="script.js"></script>
+  </body>
+</html>

@@ -32,22 +32,12 @@ body {
 .landing {
   position: relative;
   z-index: 3;
-  display: flex;
+  display: grid;
   min-height: 100vh;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 34px 5vw 28px;
+  place-items: center;
+  padding: 24px;
   transition: opacity .45s ease, transform .45s ease;
 }
-.brand { display: inline-flex; width: fit-content; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font-size: 11px; letter-spacing: .22em; font-weight: 700; }
-.brand-mark { position: relative; width: 25px; height: 25px; border: 1px solid rgba(255,255,255,.7); border-radius: 50%; }
-.brand-mark::after { position: absolute; top: 9px; left: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 12px var(--violet); content: ""; }
-.landing-content { width: min(720px, 100%); margin: auto 0; padding: 40px 0; }
-.eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 26px; color: #9e99a8; font: 9px "DM Mono", monospace; letter-spacing: .14em; }
-.eyebrow span { width: 5px; height: 5px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 10px var(--violet); }
-h1 { margin: 0; font: 600 clamp(42px, 7vw, 84px)/.98 "Unbounded", sans-serif; letter-spacing: -.075em; }
-h1 em { color: transparent; -webkit-text-stroke: 1px rgba(241,238,231,.68); font-style: normal; }
-.lede { margin: 26px 0 0 3px; color: var(--muted); font-size: 13px; line-height: 1.8; }
 .start-button {
   display: flex;
   width: min(280px, 100%);
@@ -65,5 +55,4 @@ h1 em { color: transparent; -webkit-text-stroke: 1px rgba(241,238,231,.68); font
 }
 .start-button:hover { transform: translateY(-2px); background: #e1d2f3; }
 .start-button span { font-size: 16px; }
-.landing-footnote { margin: 0; color: #777181; font: 8px "DM Mono", monospace; letter-spacing: .14em; }
 body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events: none; }

@@ -417,9 +417,9 @@
       gl.uniform3f(gl.getUniformLocation(program, "uCameraPosition"), eye[0], eye[1], eye[2]);
       gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 0);
       gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 0);
-      for (const { planet, position } of planetStates) {
+      for (const { planet, position, radius } of planetStates) {
         const { transform } = this.modelMatrix(planet, position, timestamp);
-        const size = planet.visualRadius;
+        const size = radius;
         const scaled = new Float32Array(transform);
         scaled[0] *= size; scaled[1] *= size; scaled[2] *= size;
         scaled[4] *= size; scaled[5] *= size; scaled[6] *= size;
@@ -505,7 +505,7 @@
           eye[1] - state.position[1],
           eye[2] - state.position[2]
         ];
-        const radius = state.planet.visualRadius;
+        const radius = state.radius;
         const b = 2 * dot(offset, direction);
         const c = dot(offset, offset) - radius * radius;
         const discriminant = b * b - 4 * c;

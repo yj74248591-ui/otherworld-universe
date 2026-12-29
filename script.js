@@ -173,6 +173,11 @@ function currentPosition(planet, jd) {
   return orbitalPosition(elements, solveKepler(normalizedAnomaly, elements.e));
 }
 
+function visualRadiusAt(planet, jd) {
+  const heliocentricDistance = Math.hypot(...currentPosition(planet, jd));
+  return Math.max(planet.visualRadius, 0.14 * Math.sqrt(heliocentricDistance));
+}
+
 function project(point, width, height) {
   const frame = activeProjectionFrame || createProjectionFrame(width, height);
   const dx = point[0] - frame.eye[0];
@@ -580,7 +585,9 @@ function choosePlanet(planet) {
   selectedPlanet = planet;
   selectedSurface = null;
   if (planet) {
-    const position = currentPosition(planet, julianDay(simulationTime));
+    const jd = julianDay(simulationTime);
+    const position = currentPosition(planet, jd);
+    const planetRadius = visualRadiusAt(planet, jd);
     const right = [-Math.sin(camera.yaw), Math.cos(camera.yaw), 0];
     const cameraUp = [
       -Math.cos(camera.yaw) * Math.sin(camera.pitch),
@@ -588,11 +595,11 @@ function choosePlanet(planet) {
       Math.cos(camera.pitch)
     ];
     camera.focusOffset = right.map((value, index) =>
-      value * planet.visualRadius * 0.45
-        - cameraUp[index] * planet.visualRadius * (window.innerWidth <= 700 ? 1 : 0)
+      value * planetRadius * 0.45
+        - cameraUp[index] * planetRadius * (window.innerWidth <= 700 ? 1 : 0)
     );
     camera.target = position.map((value, index) => value + camera.focusOffset[index]);
-    camera.distance = Math.max(planet.visualRadius * 6.5, 0.8);
+    camera.distance = Math.max(planetRadius * 6.5, 0.8);
     if (planet.key === "earth" && timezoneData.length) countrySelect.value = "KR";
     if (planet.key === "earth" && !earthDataLoadPromise) loadEarthData();
   }
@@ -635,11 +642,16 @@ function drawScene() {
   projectedPlanets = planets.map((planet) => {
     const point = currentPosition(planet, jd);
     const projected = project(point, width, height);
-    return { planet, point, ...projected, radius: Math.max(11, planet.visualRadius * projected.perspective) };
+    const planetRadius = visualRadiusAt(planet, jd);
+    return { planet, point, planetRadius, ...projected, radius: Math.max(11, planetRadius * projected.perspective) };
   });
   if (renderer) {
     try {
-      renderer.render(projectedPlanets.map(({ planet, point }) => ({ planet, position: point })), camera, simulationTime);
+      renderer.render(projectedPlanets.map(({ planet, point, planetRadius }) => ({
+        planet,
+        position: point,
+        radius: planetRadius
+      })), camera, simulationTime);
     } catch (error) {
       console.error("3D 장면을 그리지 못했습니다.", error);
       sceneAssetStatus.hidden = false;
@@ -923,7 +935,11 @@ function endDrag(event) {
   sceneCanvas.classList.remove("is-panning", "is-rotating");
   if (sceneCanvas.hasPointerCapture(event.pointerId)) sceneCanvas.releasePointerCapture(event.pointerId);
   if (wasClick) {
-    const states = projectedPlanets.map(({ planet, point }) => ({ planet, position: point }));
+    const states = projectedPlanets.map(({ planet, point, planetRadius }) => ({
+      planet,
+      position: point,
+      radius: planetRadius
+    }));
     const globeHit = renderer?.pick(event.clientX, event.clientY, states, camera);
     const hit = globeHit?.planet || hitTestPlanet(event.clientX, event.clientY)?.planet;
     if (hit) {

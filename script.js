@@ -2,6 +2,68 @@ const canvas = document.getElementById("stars");
 const ctx = canvas.getContext("2d");
 let stars = [];
 
+const onboarding = document.getElementById("onboarding");
+const onboardingSteps = document.querySelectorAll(".onboarding-step");
+const activeNickname = document.getElementById("active-nickname");
+const nicknameInput = document.getElementById("nickname");
+document.body.classList.add("onboarding-active");
+
+function showOnboardingStep(stepId, titleId) {
+  onboardingSteps.forEach((step) => {
+    step.hidden = step.id !== stepId;
+  });
+  onboarding.setAttribute("aria-labelledby", titleId);
+}
+
+function enterUniverse(nickname) {
+  activeNickname.textContent = `EXPLORER / ${nickname}`;
+  activeNickname.hidden = false;
+  const welcome = document.getElementById("explorer-welcome");
+  welcome.textContent = `WELCOME, ${nickname}`;
+  welcome.hidden = false;
+  onboarding.hidden = true;
+  document.body.classList.remove("onboarding-active");
+}
+
+const savedNickname = localStorage.getItem("otherworldNickname");
+if (savedNickname) {
+  enterUniverse(savedNickname);
+}
+
+document.getElementById("start-button").addEventListener("click", () => {
+  showOnboardingStep("step-terms", "terms-title");
+});
+
+document.getElementById("terms-back").addEventListener("click", () => {
+  showOnboardingStep("step-start", "start-title");
+});
+
+document.getElementById("terms-check").addEventListener("change", (event) => {
+  document.getElementById("terms-next").disabled = !event.target.checked;
+});
+
+document.getElementById("terms-next").addEventListener("click", () => {
+  if (document.getElementById("terms-check").checked) {
+    showOnboardingStep("step-nickname", "nickname-title");
+    nicknameInput.focus();
+  }
+});
+
+document.getElementById("nickname-back").addEventListener("click", () => {
+  showOnboardingStep("step-terms", "terms-title");
+});
+
+document.getElementById("nickname-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const nickname = nicknameInput.value.trim();
+  if (!nickname) {
+    nicknameInput.focus();
+    return;
+  }
+  localStorage.setItem("otherworldNickname", nickname);
+  enterUniverse(nickname);
+});
+
 function resize() {
   canvas.width = innerWidth * devicePixelRatio;
   canvas.height = innerHeight * devicePixelRatio;

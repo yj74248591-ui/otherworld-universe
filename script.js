@@ -151,7 +151,7 @@ function orbitalPosition(elements, eccentricAnomaly) {
   return [
     xPlane * Math.cos(ascendingNode) - yPlane * Math.sin(ascendingNode),
     xPlane * Math.sin(ascendingNode) + yPlane * Math.cos(ascendingNode),
-    yOrbit * Math.sin(argument) * Math.sin(inc)
+    (xOrbit * Math.sin(argument) + yOrbit * Math.cos(argument)) * Math.sin(inc)
   ];
 }
 
@@ -324,7 +324,7 @@ function solarTimeAtLocation(planet, surface, position, timestamp) {
   if (!surface || !renderer) return null;
   const sunDirection = normalizeVector(position.map((value) => -value));
   const localSun = renderer.worldToLocal(sunDirection, planet, timestamp);
-  const subsolarLongitude = Math.atan2(localSun[2], localSun[0]) * 180 / Math.PI;
+  const subsolarLongitude = Math.atan2(-localSun[2], localSun[0]) * 180 / Math.PI;
   const hourAngle = ((surface.longitude - subsolarLongitude + 180) % 360 + 360) % 360 - 180;
   const hours = ((12 + hourAngle / 15) % 24 + 24) % 24;
   const hour = Math.floor(hours);
@@ -610,7 +610,7 @@ function inspectSurface(planet, worldNormal) {
   if (!planet || !renderer) return;
   const local = renderer.worldToLocal(worldNormal, planet, simulationTime);
   const latitude = Math.asin(Math.max(-1, Math.min(1, local[1]))) * 180 / Math.PI;
-  const longitude = Math.atan2(local[2], local[0]) * 180 / Math.PI;
+  const longitude = Math.atan2(-local[2], local[0]) * 180 / Math.PI;
   const countryCode = planet.key === "earth" ? findCountryCode(longitude, latitude) : null;
   selectedSurface = { latitude, longitude, countryCode };
   if (countryCode && countrySelect.querySelector(`option[value="${countryCode}"]`)) {

@@ -180,7 +180,7 @@
         vertices.push(
           Math.sin(phi) * Math.cos(theta),
           Math.cos(phi),
-          Math.sin(phi) * Math.sin(theta),
+          -Math.sin(phi) * Math.sin(theta),
           longitude / longitudeSegments + 0.5,
           1 - latitude / latitudeSegments
         );
@@ -327,7 +327,7 @@
       const vectorFor = ([longitude, latitude]) => {
         const lon = longitude * Math.PI / 180;
         const lat = latitude * Math.PI / 180;
-        return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)];
+        return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)];
       };
       const addRing = (ring) => {
         for (let index = 1; index < ring.length; index += 1) {
@@ -365,9 +365,9 @@
 
     modelMatrix(planet, position, timestamp) {
       const daysFromJ2000 = (timestamp - 946728000000) / 86400000;
-      const spin = (planet.primeMeridian[0] + planet.primeMeridian[1] * daysFromJ2000) * Math.PI / 180;
+      const spin = (planet.primeMeridian[0] + (planet.key === "earth" ? 90 : 0) + planet.primeMeridian[1] * daysFromJ2000) * Math.PI / 180;
       const base = rotationX(Math.PI / 2);
-      const tilt = rotationX(planet.obliquity * Math.PI / 180);
+      const tilt = rotationX(-planet.obliquity * Math.PI / 180);
       const spinMatrix = rotationY(spin);
       const orientation = multiply(multiply(base, tilt), spinMatrix);
       const transform = multiply(translation(position[0], position[1], position[2]), orientation);
@@ -530,7 +530,7 @@
       const { spin } = this.modelMatrix(planet, [0, 0, 0], timestamp);
       let result = vector;
       result = this.rotateXVector(result, -Math.PI / 2);
-      result = this.rotateXVector(result, -planet.obliquity * Math.PI / 180);
+      result = this.rotateXVector(result, planet.obliquity * Math.PI / 180);
       result = this.rotateYVector(result, -spin);
       return normalize(result);
     }

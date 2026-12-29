@@ -12,125 +12,21 @@
   </head>
   <body>
     <div class="noise"></div>
-    <canvas id="stars"></canvas>
+    <canvas id="stars" aria-hidden="true"></canvas>
 
-    <div class="onboarding" id="onboarding" role="dialog" aria-modal="true" aria-labelledby="start-title">
-      <div class="onboarding-shell">
-        <a class="brand onboarding-brand" href="#" aria-label="Otherworld home">
-          <span class="brand-mark"></span>
-          <span>OTHERWORLD</span>
-        </a>
-
-        <section class="onboarding-step" id="step-start">
-          <p class="onboarding-kicker"><span></span> DEEP SPACE OBSERVATORY / 2091</p>
-          <h1 id="start-title">나만의 우주를<br /><em>발견하세요.</em></h1>
-          <p class="onboarding-copy">수많은 세계가 기다리는 멀티버스.<br />지금 첫 번째 탐험을 시작해 보세요.</p>
-          <button class="onboarding-cta" id="start-button" type="button">시작하기 <span>↗</span></button>
-          <p class="onboarding-footnote">당신의 여정은 여기서 시작됩니다.</p>
-        </section>
-
-        <section class="onboarding-step" id="step-terms" hidden>
-          <p class="onboarding-kicker">01 / 이용약관</p>
-          <h2 id="terms-title">탐험 전,<br /><em>약속을 확인해요.</em></h2>
-          <div class="terms-copy">
-            <p><strong>Otherworld 이용약관</strong></p>
-            <p>Otherworld는 가상의 우주를 둘러보는 체험형 웹사이트입니다. 행성과 세계의 설정은 창작된 콘텐츠입니다.</p>
-            <p>닉네임은 이 브라우저에 저장되며 계정이나 서버로 전송되지 않습니다. 실명, 연락처 등 개인정보는 입력하지 마세요.</p>
-            <p>서비스와 콘텐츠는 예고 없이 변경되거나 종료될 수 있습니다. 다른 사람에게 피해를 주거나 불법적인 목적으로 이용하지 마세요.</p>
-          </div>
-          <label class="consent">
-            <input id="terms-check" type="checkbox" />
-            <span>이용약관을 읽었으며 동의합니다.</span>
-          </label>
-          <button class="onboarding-cta" id="terms-next" type="button" disabled>동의하고 계속 <span>↗</span></button>
-          <button class="text-back" id="terms-back" type="button">← 처음으로</button>
-        </section>
-
-        <section class="onboarding-step" id="step-nickname" hidden>
-          <p class="onboarding-kicker">02 / 탐험가 등록</p>
-          <h2 id="nickname-title">어떤 이름으로<br /><em>여행할까요?</em></h2>
-          <p class="onboarding-copy">우주에서 사용할 닉네임을 정해주세요.<br />닉네임은 현재 브라우저에 저장됩니다.</p>
-          <form id="nickname-form">
-            <label class="nickname-label" for="nickname">탐험가 닉네임</label>
-            <input id="nickname" name="nickname" type="text" maxlength="20" autocomplete="nickname" placeholder="닉네임 입력 (최대 20자)" required />
-            <button class="onboarding-cta" type="submit">우주로 떠나기 <span>↗</span></button>
-          </form>
-          <button class="text-back" id="nickname-back" type="button">← 이용약관으로</button>
-        </section>
-      </div>
-    </div>
-
-    <nav class="nav">
-      <a class="brand" href="#" aria-label="Otherworld home">
+    <main class="landing" id="landing">
+      <a class="brand" href="#" aria-label="Otherworld">
         <span class="brand-mark"></span>
         <span>OTHERWORLD</span>
       </a>
-      <div class="nav-links">
-        <a class="active" href="#archive">Archive</a>
-        <a href="#about">Protocol</a>
-        <span class="user-pill" id="active-nickname" hidden></span>
-        <button class="nav-index" type="button" aria-label="Open universe index">Index <span>03</span></button>
+      <div class="landing-content">
+        <p class="eyebrow"><span></span> DEEP SPACE OBSERVATORY / 2091</p>
+        <h1>너만의 우주를<br /><em>시작해보세요.</em></h1>
+        <p class="lede">아직 아무것도 없는 무한한 공간.<br />첫 번째 세계를 직접 만들어보세요.</p>
+        <button class="start-button" id="start-button" type="button">시작하기 <span>↗</span></button>
       </div>
-    </nav>
-
-    <main id="archive">
-      <section class="hero">
-        <p class="explorer-welcome" id="explorer-welcome" hidden></p>
-        <div class="eyebrow"><span></span> DEEP SPACE OBSERVATORY / 2091</div>
-        <h1>Reality is<br /><em>not singular.</em></h1>
-        <p class="lede">Explore destinations beyond<br />the edges of known existence.</p>
-
-        <div class="coordinates">
-          <div><span>Current position</span><strong id="coords">RA 23H 14M / DEC +18°</strong></div>
-          <div><span>Parallel worlds</span><strong>18 DISCOVERED</strong></div>
-        </div>
-      </section>
-
-      <section class="universe-stage" aria-label="Interactive universe map">
-        <div class="orbit orbit-a"></div>
-        <div class="orbit orbit-b"></div>
-        <div class="orbit orbit-c"></div>
-        <div class="planet-wrap" id="planet">
-          <div class="planet">
-            <div class="planet-glow"></div>
-            <div class="planet-surface"></div>
-            <div class="ring ring-1"></div>
-            <div class="ring ring-2"></div>
-          </div>
-        </div>
-
-        <article class="destination-card" id="destination">
-          <div class="card-top">
-            <span>ACTIVE DESTINATION</span>
-            <span id="world-id">OW–091</span>
-          </div>
-          <div class="card-main">
-            <p>02 / 07</p>
-            <h2 id="world-name">Kepler-186f</h2>
-            <div class="meta">
-              <span>Habitable zone</span>
-              <span id="world-distance">582 ly</span>
-            </div>
-          </div>
-          <button class="enter" type="button" id="enter-world">
-            Enter world
-            <span>↗</span>
-          </button>
-        </article>
-      </section>
-
-      <aside class="side-label">AXIS / <strong id="axis">−04.18</strong></aside>
-      <button class="scroll-cue" type="button" onclick="document.querySelector('#about').scrollIntoView({behavior:'smooth'})">
-        <span>Scroll to discover</span>
-        <i>↓</i>
-      </button>
+      <p class="landing-footnote">A NEW UNIVERSE AWAITS</p>
     </main>
-
-    <section class="protocol" id="about">
-      <p class="section-number">01 — THE PROTOCOL</p>
-      <h2>Every choice creates<br />a <em>new universe.</em></h2>
-      <button class="begin" type="button" id="begin">Begin exploration <span>↗</span></button>
-    </section>
 
     <script src="script.js"></script>
   </body>

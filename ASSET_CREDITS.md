@@ -47,5 +47,5 @@ The solar-system paths and planet-size comparisons are visualization approximati
 
 The rotation-rate/prime-meridian constants use the IAU Working Group on Cartographic Coordinates and Rotational Elements' [2015 report](https://doi.org/10.1007/s10569-017-9805-5); rotation periods and axial obliquities are cross-checked against NASA GSFC's [planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Pole azimuths are simplified in the visualization, so non-Earth local solar times are estimates rather than ephemeris-grade orientation calculations.
 
-## Sun image
-`sun.jpg` is a procedurally generated illustration made for this site, not an observation.
+## Sun, Moon and Titan
+`sun.jpg` and `moon-globe.jpg` are rendered from Solar System Scope `2k_sun.jpg` / `2k_moon.jpg` (CC BY 4.0), projected onto a sphere. `titan-globe.jpg` is a procedural illustration made for this site.

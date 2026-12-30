@@ -956,7 +956,7 @@ sceneCanvas.addEventListener("pointerleave", () => {
 });
 sceneCanvas.addEventListener("wheel", (event) => {
   event.preventDefault();
-  camera.distance = Math.max(selectedPlanet ? selectedPlanet.visualRadius * 2.5 : 0.35, Math.min(110, camera.distance * Math.exp(event.deltaY * 0.001)));
+  camera.distance = Math.max(selectedPlanet ? selectedPlanet.visualRadius * 2.5 : (window.focusRadius ? window.focusRadius * 2.5 : 0.35), Math.min(110, camera.distance * Math.exp(event.deltaY * 0.001)));
 }, { passive: false });
 
 minimapCanvas.addEventListener("click", (event) => {

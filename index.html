@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=mobile-panel-1" />
+    <link rel="stylesheet" href="styles.css?v=big-sun-1" />
   </head>
   <body>
     <div class="noise"></div>
@@ -27,7 +27,7 @@
         <div>
           <p class="scene-eyebrow" id="scene-eyebrow">태양계 탐사 · 태양 중심 좌표</p>
           <h1 id="scene-title">태양계 지도</h1>
-          <p class="scene-caption" id="scene-caption">기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성 크기 확대 표시</p>
+          <p class="scene-caption" id="scene-caption">기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성끼리 크기 비율은 실제 (궤도 대비 확대)</p>
         </div>
         <div class="explorer-badge"><span class="status-dot"></span><span id="explorer-name">탐험가</span></div>
       </header>
@@ -37,7 +37,7 @@
       <aside class="minimap-card" aria-label="태양계 전체 미니맵">
         <div class="minimap-heading"><span>태양계 전체</span><span>위에서 본 모습</span></div>
         <canvas id="solar-minimap" aria-label="행성 궤도 미니맵"></canvas>
-        <div class="minimap-footer">행성을 클릭해 확대 · 표시 크기 확대 · 궤도 반지름 비율 유지</div>
+        <div class="minimap-footer">행성을 클릭해 확대 · 행성 크기 비율 실제 · 궤도 반지름 비율 유지</div>
       </aside>
 
       <div class="scene-hint"><span class="hint-mouse">행성 클릭</span> 선택·확대 <span class="hint-divider">·</span> 표면 클릭 현지 태양시 <span class="hint-divider">·</span> 드래그 회전 <span class="hint-divider">·</span> 우클릭 이동·휠 확대</div>
@@ -84,7 +84,7 @@
           <div class="country-clocks" id="country-clocks" aria-live="polite"></div>
           <small id="earth-data-status" role="status">국가 경계와 시간대 자료를 불러오는 중…</small>
         </div>
-        <small class="planet-approximation">공전은 NASA/JPL 근사 궤도 요소를 사용합니다. 행성 표시는 태양 거리에 따라 크기를 키우고 식별을 위한 최소 크기를 적용했습니다. 현지 태양시는 IAU 자전 위상과 단순화한 축 기울기 기반 추정이며 시민 시각이 아닙니다.</small>
+        <small class="planet-approximation">공전은 NASA/JPL 근사 궤도 요소를 사용합니다. 행성끼리의 크기 비율은 실제와 같지만, 잘 보이도록 궤도 거리에 비해 크게 확대했습니다. 태양도 같은 비율입니다. 멀리서 작은 행성은 점으로 표시합니다. 소행성대·카이퍼대의 점은 분포를 나타낸 표현입니다. 현지 태양시는 IAU 자전 위상과 단순화한 축 기울기 기반 추정이며 시민 시각이 아닙니다.</small>
       </aside>
       <div class="scene-asset-status" id="scene-asset-status" role="status" aria-live="polite">3D 행성 자산을 불러오는 중…</div>
 
@@ -126,7 +126,8 @@
       </div>
     </section>
 
-    <script src="renderer.js?v=astro-fix-1"></script>
-    <script src="script.js?v=astro-fix-1"></script>
+    <script src="renderer.js?v=big-sun-1"></script>
+    <script src="script.js?v=big-sun-1"></script>
+    <script src="extras.js?v=big-sun-1"></script>
   </body>
 </html>

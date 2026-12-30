@@ -359,7 +359,7 @@
         camera.target[2] + camera.distance * Math.sin(camera.pitch)
       ];
       const view = lookAt(eye, camera.target, [0, 0, 1]);
-      const projection = perspective(48 * Math.PI / 180, aspect, 0.001, 500);
+      const projection = perspective(48 * Math.PI / 180, aspect, Math.max(1e-5, camera.distance * 0.02), 500);
       return { eye, viewProjection: multiply(projection, view) };
     }
 

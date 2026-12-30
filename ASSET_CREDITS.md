@@ -27,10 +27,10 @@ These local photographs/composites come from NASA's Image and Video Library. Cre
 
 | Local asset | NASA image and credit |
 | --- | --- |
-| `assets/photos/mercury.jpg` | [NASA News Conference on Mercury's Polar Regions](https://images.nasa.gov/details/GSFC_20171208_Archive_e001632) — NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington |
+| `mercury-globe.jpg` | Rendered from `assets/textures/2k_mercury.jpg` by Solar System Scope (CC BY 4.0); modified: projected onto a shaded sphere |
 | `assets/photos/venus.jpg` | [Global view of Venus from Magellan, Pioneer, and Venera data](https://images.nasa.gov/details/S91-50688) — NASA/JPL; simulated hues are based on Venera 13/14 color imagery |
 | `assets/photos/earth.jpg` | [Blue Marble 2012](https://images.nasa.gov/details/GSFC_20171208_Archive_e001386) — NASA/NOAA/GSFC/Suomi NPP/VIIRS/Norman Kuring |
-| `assets/photos/mars.jpg` | [Rover Panorama Taken Amid Murray Buttes on Mars](https://images.nasa.gov/details/PIA20840) — NASA/JPL-Caltech/MSSS; Curiosity Mastcam panorama color-adjusted to approximate daytime appearance on Earth |
+| `mars-globe.jpg` | Rendered from `assets/textures/2k_mars.jpg` by Solar System Scope (CC BY 4.0); modified: projected onto a shaded sphere |
 | `assets/photos/jupiter.jpg` | [First Close-up Image of Jupiter from Voyager 1](https://images.nasa.gov/details/PIA00029) — NASA/JPL |
 | `assets/photos/saturn.jpg` | [Voyager 1 photograph of Saturn](https://images.nasa.gov/details/ARC-1980-AC80-7003) — NASA Ames Research Center / Voyager 1 |
 | `assets/photos/uranus.jpg` | [Uranus as seen by NASA Voyager 2](https://images.nasa.gov/details/PIA18182) — NASA/JPL-Caltech |
@@ -46,3 +46,6 @@ NASA's [media usage guidelines](https://www.nasa.gov/nasa-brand-center/images-an
 The solar-system paths and planet-size comparisons are visualization approximations. Planet local solar time is an estimate from the modeled rotation and orientation; only Earth country clocks are civil times.
 
 The rotation-rate/prime-meridian constants use the IAU Working Group on Cartographic Coordinates and Rotational Elements' [2015 report](https://doi.org/10.1007/s10569-017-9805-5); rotation periods and axial obliquities are cross-checked against NASA GSFC's [planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/). Pole azimuths are simplified in the visualization, so non-Earth local solar times are estimates rather than ephemeris-grade orientation calculations.
+
+## Sun image
+`sun.jpg` is a procedurally generated illustration made for this site, not an observation.

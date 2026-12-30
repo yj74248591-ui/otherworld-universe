@@ -142,7 +142,7 @@ plutoPanel.className = "planet-tooltip";
 plutoPanel.hidden = true;
 plutoPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>명왕성 (왜소행성)</strong>
 <span id="pluto-facts" style="white-space:pre-line;line-height:1.8"></span>
-<small>자료: <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html" target="_blank" rel="noopener" style="color:#d8c5f3">NASA Pluto Fact Sheet</a> · 사진은 아직 없음</small>`;
+<small>자료: <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html" target="_blank" rel="noopener" style="color:#d8c5f3">NASA Pluto Fact Sheet</a> </small>`;
 universeScreen.append(plutoPanel);
 plutoPanel.querySelector("button").onclick = () => { plutoPanel.hidden = true; };
 
@@ -152,6 +152,7 @@ drawScene = function () {
   const width = window.innerWidth, height = window.innerHeight;
   const jd = julianDay(simulationTime), ctx = sceneContext;
   ctx.font = '11px "Malgun Gothic", sans-serif';
+  moonHits = [];
   for (const [key, name, far, period, km] of MOONS) {
     const host = projectedPlanets.find((item) => item.planet.key === key);
     const orbit = host.planetRadius * far;
@@ -160,6 +161,7 @@ drawScene = function () {
     const p = project(host.point.map((v, i) => v + dir[i] * orbit), width, height);
     if (p.depth > host.depth && Math.hypot(p.x - host.x, p.y - host.y) < host.planetRadius * host.perspective) continue;
     const r = Math.max(2, SUN_RADIUS * km / 696340 * p.perspective);
+    moonHits.push({ name, x: p.x, y: p.y, r });
     ctx.fillStyle = "#c9c6c0";
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fill();
     if (orbit * host.perspective > 30) ctx.fillText(name, p.x + r + 4, p.y + 4);
@@ -227,3 +229,61 @@ field("go-now").onclick = () => {
 const layout = document.createElement("style");
 layout.textContent = "@media (min-width:701px){.planet-tooltip{top:200px;max-height:calc(100vh - 430px)}}";
 document.head.append(layout);
+
+/* 위성·명왕성 사진과 정보 */
+var moonHits = [];
+// 이름: [NASA 사진 번호, 출처, 반지름 km, 행성과의 거리 km, 공전 일수, 표면중력 m/s²]
+const MOON_INFO = {
+  "달": ["PIA00405", "NASA/JPL/USGS", "1,737", "384,400", 27.32, 1.62],
+  "포보스": ["PIA10368", "NASA/JPL-Caltech/University of Arizona", "약 11", "9,376", 0.319, 0.0057],
+  "데이모스": ["PIA11826", "NASA/JPL-Caltech/University of Arizona", "약 6", "23,463", 1.263, 0.003],
+  "이오": ["PIA02308", "NASA/JPL/University of Arizona", "1,822", "421,700", 1.769, 1.8],
+  "유로파": ["PIA00502", "NASA/JPL/DLR", "1,561", "671,000", 3.551, 1.31],
+  "가니메데": ["PIA00716", "NASA/JPL", "2,634", "1,070,000", 7.155, 1.43],
+  "칼리스토": ["PIA03456", "NASA/JPL/DLR", "2,410", "1,883,000", 16.69, 1.24],
+  "타이탄": ["PIA06230", "NASA/JPL/Space Science Institute", "2,575", "1,222,000", 15.95, 1.35]
+};
+
+function photoBlock(id, credit, name) {
+  const box = document.createElement("div");
+  box.innerHTML = `<img alt="${name}" style="display:block;width:100%;max-height:220px;object-fit:contain;background:#000">
+<a target="_blank" rel="noopener" href="https://images.nasa.gov/details/${id}" style="color:#d8c5f3;font-size:10px">출처: ${credit} · ${id} ↗</a>`;
+  const img = box.querySelector("img");
+  const base = `https://images-assets.nasa.gov/image/${id}/${id}`;
+  const urls = [`${base}~medium.jpg`, `${base}~small.jpg`, `${base}~orig.jpg`, `https://photojournal.jpl.nasa.gov/jpeg/${id}.jpg`];
+  img.onerror = () => {
+    if (urls.length) img.src = urls.shift();
+    else img.replaceWith("사진을 불러오지 못했어요. 아래 출처 링크에서 볼 수 있습니다.");
+  };
+  img.src = urls.shift();
+  return box;
+}
+
+const moonPanel = document.createElement("aside");
+moonPanel.className = "planet-tooltip";
+moonPanel.hidden = true;
+universeScreen.append(moonPanel);
+layout.textContent += " .moon-open #planet-tooltip{visibility:hidden}";
+function closeMoon() { moonPanel.hidden = true; universeScreen.classList.remove("moon-open"); }
+
+plutoPanel.querySelector("strong").after(photoBlock("PIA19952", "NASA/JHUAPL/SwRI (색 강조 사진)", "명왕성"));
+
+const chooseWithMoon = choosePlanet;
+choosePlanet = function (planet) { closeMoon(); chooseWithMoon(planet); };
+
+sceneCanvas.addEventListener("pointerup", (e) => {
+  if (e.button !== 0 || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const hit = moonHits.find((m) => Math.hypot(e.clientX - m.x, e.clientY - m.y) <= Math.max(12, m.r + 3));
+  if (!hit) return;
+  const [id, credit, km, far, period, gravity] = MOON_INFO[hit.name];
+  moonPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>${hit.name}</strong>`;
+  moonPanel.querySelector("button").onclick = closeMoon;
+  const facts = document.createElement("span");
+  facts.style.cssText = "white-space:pre-line;line-height:1.8";
+  facts.textContent = `반지름　${km} km\n행성과의 평균 거리　${far} km\n공전 주기　${period}일\n표면중력　${gravity} m/s²`;
+  moonPanel.append(photoBlock(id, credit, hit.name), facts);
+  sunPanel.hidden = true;
+  plutoPanel.hidden = true;
+  moonPanel.hidden = false;
+  universeScreen.classList.add("moon-open");
+});

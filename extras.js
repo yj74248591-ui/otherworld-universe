@@ -116,9 +116,9 @@ sceneCanvas.addEventListener("pointerup", (e) => {
 
 /* 달(위성): 크기는 실제 비율, 행성과의 거리는 보이도록 줄임 */
 // [행성, 이름, 표시 거리(행성 반지름 배), 공전 일수, 반지름 km]
-const MOONS = [["earth", "달", 4, 27.32, 1737], ["mars", "포보스", 1.8, 0.319, 11], ["mars", "데이모스", 2.6, 1.263, 6],
-  ["jupiter", "이오", 1.8, 1.769, 1822], ["jupiter", "유로파", 2.4, 3.551, 1561], ["jupiter", "가니메데", 3.1, 7.155, 2634],
-  ["jupiter", "칼리스토", 3.9, 16.69, 2410], ["saturn", "타이탄", 3.6, 15.95, 2575]];
+const MOONS = [["earth", "달", 2.2, 27.32, 1737], ["mars", "포보스", 1.5, 0.319, 11], ["mars", "데이모스", 2, 1.263, 6],
+  ["jupiter", "이오", 1.4, 1.769, 1822], ["jupiter", "유로파", 1.7, 3.551, 1561], ["jupiter", "가니메데", 2.05, 7.155, 2634],
+  ["jupiter", "칼리스토", 2.4, 16.69, 2410], ["saturn", "타이탄", 2.6, 15.95, 2575]];
 
 function moonDirection(name, days, period) {
   const rad = Math.PI / 180;
@@ -184,7 +184,7 @@ choosePlanet = function (planet) {
   plutoPanel.hidden = true;
   baseChoosePlanet(planet);
   if (planet) sunPanel.hidden = true;
-  if (planet && MOONS.some((m) => m[0] === planet.key)) camera.distance = planet.visualRadius * 11;
+  if (planet && MOONS.some((m) => m[0] === planet.key)) camera.distance = planet.visualRadius * 9;
 };
 
 sceneCanvas.addEventListener("pointerup", (e) => {

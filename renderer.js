@@ -434,7 +434,7 @@
         }
         this.setMatrix(program, scaled, viewProjection);
         gl.drawElements(gl.TRIANGLES, this.sphere.indexCount, gl.UNSIGNED_SHORT, 0);
-        if (planet.key === "earth") {
+        if (false) { // 파란 대기 테두리 끔
           const atmosphere = new Float32Array(scaled);
           for (let index = 0; index < 12; index += 1) atmosphere[index] *= 1.025;
           gl.enable(gl.BLEND);
@@ -447,7 +447,7 @@
           gl.disable(gl.BLEND);
           gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 0);
         }
-        if (planet.key === "earth" && this.boundaryBuffer && this.boundaryVertexCount) {
+        if (false) { // 국경선 끔
           gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 1);
           this.setMatrix(program, scaled, viewProjection);
           gl.bindBuffer(gl.ARRAY_BUFFER, this.boundaryBuffer);

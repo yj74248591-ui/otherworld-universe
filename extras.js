@@ -113,3 +113,117 @@ sceneCanvas.addEventListener("pointerup", (e) => {
   document.getElementById("sun-facts").textContent = `은하 공전 주기　약 2억 3천만 년\n자전 주기　약 25일 (적도)\n지구에서의 거리　${fromEarth([0, 0, 0])}\n반지름　696,340 km\n질량　지구의 약 333,000배\n표면중력　274 m/s²\n표면 온도　약 5,500°C`;
   sunPanel.hidden = false;
 });
+
+/* 달(위성): 크기는 실제 비율, 행성과의 거리는 보이도록 줄임 */
+// [행성, 이름, 표시 거리(행성 반지름 배), 공전 일수, 반지름 km]
+const MOONS = [["earth", "달", 4, 27.32, 1737], ["mars", "포보스", 1.8, 0.319, 11], ["mars", "데이모스", 2.6, 1.263, 6],
+  ["jupiter", "이오", 1.8, 1.769, 1822], ["jupiter", "유로파", 2.4, 3.551, 1561], ["jupiter", "가니메데", 3.1, 7.155, 2634],
+  ["jupiter", "칼리스토", 3.9, 16.69, 2410], ["saturn", "타이탄", 3.6, 15.95, 2575]];
+
+function moonDirection(name, days, period) {
+  const rad = Math.PI / 180;
+  if (name !== "달") { const t = days / period * 2 * Math.PI; return [Math.cos(t), Math.sin(t), 0]; }
+  const lon = (218.316 + 13.176396 * days + 6.289 * Math.sin((134.963 + 13.064993 * days) * rad)) * rad;
+  const lat = 5.128 * Math.sin((93.272 + 13.22935 * days) * rad) * rad;
+  return [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+}
+
+/* 목성 트로이 소행성 */
+for (let i = 0; i < 400; i++) {
+  rocks.push({ a: 5.2026, color: "rgba(190,170,145,.65)", z: (Math.random() - 0.5) * 0.8,
+    angle: (34.335 + (i % 2 ? 60 : -60) + (Math.random() - 0.5) * 30) * Math.PI / 180 });
+}
+
+/* 명왕성 */
+const pluto = { coefficients: [39.48211675, -0.00031596, 0.2488273, 0.0000517, 17.14001206, 0.00004818,
+  238.92903833, 145.20780515, 224.06891629, -0.04062942, 110.30393684, -0.01183482] };
+const plutoPanel = document.createElement("aside");
+plutoPanel.className = "planet-tooltip";
+plutoPanel.hidden = true;
+plutoPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>명왕성 (왜소행성)</strong>
+<span id="pluto-facts" style="white-space:pre-line;line-height:1.8"></span>
+<small>자료: <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/plutofact.html" target="_blank" rel="noopener" style="color:#d8c5f3">NASA Pluto Fact Sheet</a> · 사진은 아직 없음</small>`;
+universeScreen.append(plutoPanel);
+plutoPanel.querySelector("button").onclick = () => { plutoPanel.hidden = true; };
+
+const sceneWithMarkers = drawScene;
+drawScene = function () {
+  sceneWithMarkers();
+  const width = window.innerWidth, height = window.innerHeight;
+  const jd = julianDay(simulationTime), ctx = sceneContext;
+  ctx.font = '11px "Malgun Gothic", sans-serif';
+  for (const [key, name, far, period, km] of MOONS) {
+    const host = projectedPlanets.find((item) => item.planet.key === key);
+    const orbit = host.planetRadius * far;
+    if (host.depth <= 0 || orbit * host.perspective < 14) continue;
+    const dir = moonDirection(name, jd - 2451545, period);
+    const p = project(host.point.map((v, i) => v + dir[i] * orbit), width, height);
+    if (p.depth > host.depth && Math.hypot(p.x - host.x, p.y - host.y) < host.planetRadius * host.perspective) continue;
+    const r = Math.max(2, SUN_RADIUS * km / 696340 * p.perspective);
+    ctx.fillStyle = "#c9c6c0";
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fill();
+    if (orbit * host.perspective > 30) ctx.fillText(name, p.x + r + 4, p.y + 4);
+  }
+  ctx.strokeStyle = "rgba(200,180,160,.35)";
+  ctx.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const p = project(currentPosition(pluto, jd + i * 90560 / 240), width, height);
+    if (i && p.depth > 0) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+  }
+  ctx.stroke();
+  const p = project(currentPosition(pluto, jd), width, height);
+  if (p.depth > 0) {
+    ctx.fillStyle = "#d9c3a5";
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(3, SUN_RADIUS * 1188 / 696340 * p.perspective), 0, 2 * Math.PI); ctx.fill();
+    ctx.fillText("명왕성", p.x + 7, p.y + 4);
+  }
+};
+
+const baseChoosePlanet = choosePlanet;
+choosePlanet = function (planet) {
+  plutoPanel.hidden = true;
+  baseChoosePlanet(planet);
+  if (planet) sunPanel.hidden = true;
+  if (planet && MOONS.some((m) => m[0] === planet.key)) camera.distance = planet.visualRadius * 11;
+};
+
+sceneCanvas.addEventListener("pointerup", (e) => {
+  if (e.button !== 0 || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const position = currentPosition(pluto, julianDay(simulationTime));
+  const p = project(position, window.innerWidth, window.innerHeight);
+  if (p.depth <= 0 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
+  choosePlanet(null);
+  sunPanel.hidden = true;
+  document.getElementById("pluto-facts").textContent = `공전 주기　약 248년\n하루 길이　153.3시간\n지구에서의 거리　${fromEarth(position)}\n반지름　1,188 km\n질량　지구의 0.0022배\n표면중력　0.7 m/s²\n평균 기온　-225°C`;
+  plutoPanel.hidden = false;
+});
+
+/* 시간 조작 */
+for (const [value, label] of [[0, "일시정지"], [3600, "1시간/초"], [86400, "1일/초"], [31557600, "1년/초"], [-86400, "거꾸로 1일/초"]]) {
+  rateSelect.add(new Option(label, value));
+}
+const timeBox = document.createElement("div");
+timeBox.style.cssText = "display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:4px";
+timeBox.innerHTML = `<input id="go-year" type="number" min="1" max="2999" aria-label="년" placeholder="년">
+<input id="go-month" type="number" min="1" max="12" aria-label="월" placeholder="월">
+<input id="go-day" type="number" min="1" max="31" aria-label="일" placeholder="일">
+<button id="go-date" type="button">날짜 이동</button><button id="go-now" type="button" style="grid-column:span 2">초기화 (지금)</button>`;
+for (const el of timeBox.children) el.style.cssText += ";min-width:0;width:100%;padding:6px;background:#14111f;color:#f1eee7;border:1px solid rgba(226,214,245,.25);font-size:11px";
+document.getElementById("simulation-date").after(timeBox);
+const field = (id) => document.getElementById(id);
+field("go-date").onclick = () => {
+  const year = Number(field("go-year").value);
+  if (!(year >= 1 && year <= 2999)) { field("go-year").value = ""; field("go-year").placeholder = "1~2999"; return; }
+  const date = new Date(simulationTime);
+  date.setUTCFullYear(year, (Number(field("go-month").value) || 1) - 1, Number(field("go-day").value) || 1);
+  simulationTime = date.getTime();
+};
+field("go-now").onclick = () => {
+  simulationTime = Date.now();
+  rateSelect.value = "1";
+  simulationRate = 1;
+  for (const id of ["go-year", "go-month", "go-day"]) field(id).value = "";
+};
+const layout = document.createElement("style");
+layout.textContent = "@media (min-width:701px){.planet-tooltip{top:200px;max-height:calc(100vh - 430px)}}";
+document.head.append(layout);

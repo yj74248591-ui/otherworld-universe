@@ -439,7 +439,7 @@
         gl.uniform3f(gl.getUniformLocation(program, "uTint"), ...planet.tint);
         gl.uniform1f(gl.getUniformLocation(program, "uIsEarth"), planet.key === "earth" ? 1 : 0);
         this.bindTexture(program, "uTexture", planet.key, 0);
-        gl.uniform1f(gl.getUniformLocation(program, "uEmissive"), planet.key === "sun" ? 1 : ["moon", "io", "europa", "ganymede", "callisto", "phobos", "deimos", "titan", "pluto"].includes(planet.key) ? 0.45 : 0);
+        gl.uniform1f(gl.getUniformLocation(program, "uEmissive"), planet.key === "sun" ? 1 : ["moon", "io", "europa", "ganymede", "callisto", "phobos", "deimos", "titan", "pluto"].includes(planet.key) ? 0.06 : 0);
         this.bindTexture(program, "uNightTexture", "earthNight", 1);
         this.bindTexture(program, "uCloudTexture", "earthClouds", 2);
         if (planet.rings) {

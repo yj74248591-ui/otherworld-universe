@@ -262,6 +262,7 @@ function openBody(name) {
   }
   const [src, credit] = bodyPhoto(name);
   bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>${name}</strong>
+<span class="body-sun"></span>
 <small>${NOTICE}</small>
 <img src="${src}" alt="${name}" style="display:block;width:100%;max-height:200px;object-fit:contain;background:#000">
 <small>${credit}</small><span class="body-facts" style="white-space:pre-line;line-height:1.8"></span>
@@ -273,7 +274,8 @@ function openBody(name) {
   bodyPanel.hidden = false;
 }
 function showFacts() {
-  bodyPanel.querySelector(".body-facts").textContent = `${surfaceText || "표면을 클릭하면 해당 위치의 태양시를 추정합니다."}\n${facts(focusName)}`;
+  bodyPanel.querySelector(".body-sun").textContent = surfaceText || "표면을 클릭하면 해당 위치의 태양시를 추정합니다.";
+  bodyPanel.querySelector(".body-facts").textContent = facts(focusName);
 }
 setInterval(() => { if (!bodyPanel.hidden) showFacts(); }, 1000);
 

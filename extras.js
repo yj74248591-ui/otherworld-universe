@@ -27,17 +27,6 @@ for (let i = 0; i < 400; i++) rocks.push({ a: 5.2026, color: "rgba(190,170,145,.
   angle: (34.335 + (i % 2 ? 60 : -60) + (Math.random() - 0.5) * 30) * Math.PI / 180 });
 const ringRocks = rocks.filter((rock, i) => !rock.trojan && i % 30 === 0);
 
-const image = (src) => Object.assign(new Image(), { src });
-const sunImage = image("sun.jpg");
-const textures = { "달": image("moon-globe.jpg"), "타이탄": image("titan-globe.jpg") };
-function disc(ctx, img, x, y, r, color) {
-  ctx.save();
-  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.clip();
-  ctx.fillStyle = color; ctx.fill();
-  if (img && img.naturalWidth) ctx.drawImage(img, x - r, y - r, 2 * r, 2 * r);
-  ctx.restore();
-}
-
 drawSun = function (context, width, height) {
   const jd = julianDay(simulationTime);
   // 소행성 궤도 (분포를 보여주는 표현)
@@ -62,23 +51,15 @@ drawSun = function (context, width, height) {
     context.fillStyle = rock.color;
     context.fillRect(p.x, p.y, 1.5, 1.5);
   }
+  // 태양 둘레의 빛 (태양 자체는 3D 구로 그림)
   const c = project([0, 0, 0], width, height);
   if (c.depth <= 0) return;
   const r = Math.max(6, SUN_RADIUS * c.perspective);
-  const glow = context.createRadialGradient(c.x, c.y, r * 0.9, c.x, c.y, r * 1.8);
+  const glow = context.createRadialGradient(c.x, c.y, r, c.x, c.y, r * 1.8);
   glow.addColorStop(0, "rgba(255,183,91,.55)");
   glow.addColorStop(1, "rgba(255,164,83,0)");
   context.fillStyle = glow;
-  context.beginPath(); context.arc(c.x, c.y, r * 1.8, 0, 2 * Math.PI); context.fill();
-  disc(context, sunImage, c.x, c.y, r, "#ffb43c");
-  context.save();
-  context.globalCompositeOperation = "destination-out";
-  for (const planet of planets) {
-    const p = project(currentPosition(planet, jd), width, height);
-    if (p.depth <= 0 || p.depth >= c.depth || Math.hypot(p.x - c.x, p.y - c.y) > r * 1.8) continue;
-    context.beginPath(); context.arc(p.x, p.y, planet.visualRadius * p.perspective, 0, 2 * Math.PI); context.fill();
-  }
-  context.restore();
+  context.beginPath(); context.arc(c.x, c.y, r * 1.8, 0, 2 * Math.PI); context.arc(c.x, c.y, r, 0, 2 * Math.PI, true); context.fill();
   context.fillStyle = "#f5ddb3";
   context.font = '11px "DM Mono", "Malgun Gothic", sans-serif';
   context.fillText("태양", c.x + r + 6, c.y - 6);
@@ -106,7 +87,7 @@ function moonDirection(name, days, period) {
 const pluto = { coefficients: [39.48211675, -0.00031596, 0.2488273, 0.0000517, 17.14001206, 0.00004818,
   238.92903833, 145.20780515, 224.06891629, -0.04062942, 110.30393684, -0.01183482] };
 
-let sizeScale = 1, focusName = null, moonHits = [];
+let sizeScale = 1, focusName = null;
 const basePlanetRadius = Object.fromEntries(planets.map((p) => [p.key, p.visualRadius]));
 const hostOf = (name) => planets.find((p) => p.key === MOONS[name][0]);
 function bodyPoint(name, jd) {
@@ -121,39 +102,73 @@ function bodyRadius(name) {
   return SUN_RADIUS * (name === "명왕성" ? 1188 : MOONS[name][3]) / 696340 * sizeScale;
 }
 
+/* 태양·위성·명왕성도 행성과 같은 3D 구로 그리기 */
+const KEYS = { "태양": "sun", "달": "moon", "이오": "io", "유로파": "europa", "가니메데": "ganymede", "칼리스토": "callisto", "포보스": "phobos", "데이모스": "deimos", "타이탄": "titan", "명왕성": "pluto" };
+function drawnRadius(name, p) {
+  const least = name === "태양" ? 6 : name === "명왕성" ? 3 : 2; // 최소 픽셀 크기
+  return Math.max(bodyRadius(name), least / p.perspective);
+}
+function bodyModel(name, jd) {
+  // 위성은 항상 같은 면이 행성을 향함
+  let spin = 0;
+  if (MOONS[name]) { const d = moonDirection(name, jd - 2451545, MOONS[name][2]); spin = Math.atan2(-d[1], -d[0]) * 180 / Math.PI; }
+  if (name === "명왕성") spin = (jd - 2451545) / 6.387 * -360;
+  if (name === "태양") spin = (jd - 2451545) / 25 * 360;
+  return { key: KEYS[name], tint: [1, 1, 1], obliquity: name === "명왕성" ? -60 : 0, rings: false, primeMeridian: [spin % 360, 0] };
+}
+let visibleBodies = [];
+const baseRender = PlanetRenderer.prototype.render;
+PlanetRenderer.prototype.render = function (states, cam, timestamp) {
+  const jd = julianDay(simulationTime), width = window.innerWidth, height = window.innerHeight;
+  visibleBodies = [];
+  for (const name of Object.keys(KEYS)) {
+    const position = bodyPoint(name, jd), p = project(position, width, height);
+    if (p.depth <= 0) continue;
+    if (MOONS[name] && name !== focusName) {
+      const host = hostOf(name), h = project(currentPosition(host, jd), width, height);
+      if (h.depth <= 0 || host.visualRadius * MOONS[name][1] * h.perspective < 14) continue;
+    }
+    const radius = drawnRadius(name, p);
+    visibleBodies.push({ name, position, radius, x: p.x, y: p.y, r: radius * p.perspective, depth: p.depth });
+  }
+  baseRender.call(this, [...states, ...visibleBodies.map((b) => ({ planet: bodyModel(b.name, jd), position: b.position, radius: b.radius }))], cam, timestamp);
+};
+
+function orbitLine(points, hidden) {
+  sceneContext.beginPath();
+  let pen = false;
+  for (const point of points) {
+    const p = project(point, window.innerWidth, window.innerHeight);
+    if (p.depth <= 0 || (hidden && hidden(p))) { pen = false; continue; }
+    if (pen) sceneContext.lineTo(p.x, p.y); else sceneContext.moveTo(p.x, p.y);
+    pen = true;
+  }
+  sceneContext.stroke();
+}
+
 const planetScene = drawScene;
 drawScene = function () {
   const jd = julianDay(simulationTime);
   if (focusName && !selectedPlanet) camera.target = bodyPoint(focusName, jd);
   planetScene();
-  const width = window.innerWidth, height = window.innerHeight, ctx = sceneContext;
-  ctx.font = '11px "Malgun Gothic", sans-serif';
-  moonHits = [];
-  for (const [name, [key, far]] of Object.entries(MOONS)) {
+  const ctx = sceneContext;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(215,210,200,.4)";
+  // 위성 궤도
+  for (const [name, [key, far, period]] of Object.entries(MOONS)) {
     const host = projectedPlanets.find((item) => item.planet.key === key);
     const orbit = host.planetRadius * far;
-    if (name !== focusName && (host.depth <= 0 || orbit * host.perspective < 14)) continue;
-    const p = project(bodyPoint(name, jd), width, height);
-    if (p.depth <= 0 || (p.depth > host.depth && Math.hypot(p.x - host.x, p.y - host.y) < host.planetRadius * host.perspective)) continue;
-    const r = Math.max(2, bodyRadius(name) * p.perspective);
-    moonHits.push({ name, x: p.x, y: p.y, r });
-    disc(ctx, textures[name], p.x, p.y, r, "#c9c6c0");
-    ctx.fillStyle = "#e4e0da";
-    if (orbit * host.perspective > 30) ctx.fillText(name, p.x + r + 4, p.y + 4);
+    if (host.depth <= 0 || orbit * host.perspective < 14) continue;
+    orbitLine(Array.from({ length: 97 }, (_, i) => {
+      const dir = moonDirection(name, jd - 2451545 + i * period / 96, period);
+      return host.point.map((v, k) => v + dir[k] * orbit);
+    }), (p) => p.depth > host.depth && Math.hypot(p.x - host.x, p.y - host.y) < host.planetRadius * host.perspective);
   }
-  ctx.strokeStyle = "rgba(200,180,160,.35)";
-  ctx.beginPath();
-  for (let i = 0; i <= 240; i++) {
-    const p = project(currentPosition(pluto, jd + i * 90560 / 240), width, height);
-    if (i && p.depth > 0) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
-  }
-  ctx.stroke();
-  const p = project(currentPosition(pluto, jd), width, height);
-  if (p.depth > 0) {
-    const r = Math.max(3, bodyRadius("명왕성") * p.perspective);
-    disc(ctx, null, p.x, p.y, r, "#d9c3a5");
-    ctx.fillStyle = "#d9c3a5";
-    ctx.fillText("명왕성", p.x + r + 4, p.y + 4);
+  orbitLine(Array.from({ length: 241 }, (_, i) => currentPosition(pluto, jd + i * 90560 / 240)));
+  ctx.font = '11px "Malgun Gothic", sans-serif';
+  ctx.fillStyle = "#e4e0da";
+  for (const b of visibleBodies) {
+    if (b.name !== "태양") ctx.fillText(b.name, b.x + b.r + 4, b.y + 4);
   }
 };
 
@@ -165,12 +180,43 @@ universeScreen.append(bodyPanel);
 
 const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener" style="color:#d8c5f3">${text}</a>`;
 const SSS = `${link("https://www.solarsystemscope.com/textures/", "Solar System Scope")} · ${link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}`;
+const celestia = link("https://github.com/CelestiaProject/CelestiaContent", "CelestiaContent");
+const cc = (path, text) => link(`https://creativecommons.org/${path}/`, text);
+const CREDITS = {
+  "달": `텍스처: ${SSS} (가공)`,
+  "이오": `텍스처: ${celestia} · ItzImcool, AstroChara, NASA/JPL 외 · ${cc("licenses/by/4.0", "CC BY 4.0")} (크기 조정)`,
+  "가니메데": `텍스처: ${celestia} · Askaniy Anpilogov, NASA/JPL, Björn Jónsson 외 · ${cc("licenses/by/3.0", "CC BY 3.0")} (크기 조정)`,
+  "포보스": `텍스처: ${celestia} · Askaniy Anpilogov, P. Stooke · ${cc("licenses/by/3.0", "CC BY 3.0")} (크기 조정, 실제 모양은 울퉁불퉁함)`,
+  "데이모스": `텍스처: ${celestia} · P. Stooke · ${cc("publicdomain/zero/1.0", "CC0")} (실제 모양은 울퉁불퉁함)`,
+  "명왕성": `텍스처: ${celestia} · Askaniy Anpilogov · ${cc("licenses/by-nc-sa/3.0", "CC BY-NC-SA 3.0, 비상업용")} (크기 조정)`
+};
+const NOTICE = "※ 사진·지도·위치는 실제와 다를 수 있습니다.";
 function bodyPhoto(name) {
-  if (name === "태양") return ["sun.jpg", `텍스처: ${SSS} (구 모양으로 가공)`];
-  if (name === "달") return ["moon-globe.jpg", `텍스처: ${SSS} (구 모양으로 가공)`];
-  const [id, credit] = name === "명왕성" ? ["PIA19952", "NASA/JHUAPL/SwRI (색 강조)"] : MOONS[name].slice(10);
-  const note = name === "타이탄" ? "<br>지도 위 타이탄 텍스처는 직접 만든 표현 (실제 관측 지도 아님)" : "";
-  return [`https://images-assets.nasa.gov/image/${id}/${id}~medium.jpg`, `사진: ${link(`https://images.nasa.gov/details/${id}`, `${credit} · ${id}`)}${note}`];
+  if (name === "태양") return ["sun.jpg", "이 사이트에서 직접 만든 상상도 (실제 관측 사진 아님)"];
+  return [`${KEYS[name]}-globe.jpg`, CREDITS[name] || "이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)"];
+}
+
+/* 표면 클릭: 그 지점의 태양시 추정 */
+let surfaceText = "";
+function inspectBody(name, event) {
+  if (name === "태양") { surfaceText = "태양에는 태양시가 없습니다."; return; }
+  const body = visibleBodies.find((b) => b.name === name), jd = julianDay(simulationTime);
+  const frame = createProjectionFrame(window.innerWidth, window.innerHeight);
+  const mid = project(camera.target, window.innerWidth, window.innerHeight);
+  const ray = normalizeVector(frame.forward.map((v, i) => v * frame.focalLength + frame.right[i] * (event.clientX - mid.x) + frame.up[i] * (mid.y - event.clientY)));
+  const from = frame.eye.map((v, i) => v - body.position[i]);
+  const along = dotVector(from, ray), inside = along * along - dotVector(from, from) + body.radius ** 2;
+  if (inside < 0) return;
+  const n = normalizeVector(from.map((v, i) => v + ray[i] * (-along - Math.sqrt(inside))));
+  const pole = name === "명왕성" ? [-0.678, 0.624, -0.387] : [0, 0, 1];
+  const flat = (v) => normalizeVector(v.map((c, i) => c - pole[i] * dotVector(v, pole)));
+  const angle = (a, b) => Math.atan2(dotVector(crossVector(flat(a), flat(b)), pole), dotVector(flat(a), flat(b)));
+  const sun = normalizeVector(body.position.map((v) => -v));
+  const minutes = Math.round((((12 + angle(sun, n) * 12 / Math.PI) % 24 + 24) % 24) * 60) % 1440;
+  const clock = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  const lat = (Math.asin(dotVector(n, pole)) * 180 / Math.PI).toFixed(1);
+  const lon = MOONS[name] ? `${(angle(moonDirection(name, jd - 2451545, MOONS[name][2]).map((v) => -v), n) * 180 / Math.PI).toFixed(1)}° (행성 쪽이 0°)` : "모름";
+  surfaceText = `추정 현지 태양시 ${clock} · ${dotVector(n, sun) > 0 ? "낮" : "밤"} · 위도 ${lat}°, 경도 ${lon}`;
 }
 
 function facts(name) {
@@ -204,6 +250,7 @@ function closeBody() {
 function openBody(name) {
   choosePlanet(null);
   focusName = name;
+  surfaceText = "";
   const jd = julianDay(simulationTime), radius = bodyRadius(name);
   window.focusRadius = radius;
   camera.target = bodyPoint(name, jd);
@@ -215,35 +262,48 @@ function openBody(name) {
   }
   const [src, credit] = bodyPhoto(name);
   bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>${name}</strong>
+<small>${NOTICE}</small>
 <img src="${src}" alt="${name}" style="display:block;width:100%;max-height:200px;object-fit:contain;background:#000">
 <small>${credit}</small><span class="body-facts" style="white-space:pre-line;line-height:1.8"></span>
 <small>수치: ${link("https://nssdc.gsfc.nasa.gov/planetary/factsheet/", "NASA 행성 자료")} 기준 근삿값 · 공전 요소: ${link("https://ssd.jpl.nasa.gov/planets/approx_pos.html", "NASA/JPL")}</small>`;
   const img = bodyPanel.querySelector("img");
   img.onerror = () => img.replaceWith("사진을 불러오지 못했어요. 출처 링크에서 볼 수 있습니다.");
   bodyPanel.querySelector("button").onclick = closeBody;
-  bodyPanel.querySelector(".body-facts").textContent = facts(name);
+  showFacts();
   bodyPanel.hidden = false;
 }
-setInterval(() => { if (!bodyPanel.hidden) bodyPanel.querySelector(".body-facts").textContent = facts(focusName); }, 1000);
+function showFacts() {
+  bodyPanel.querySelector(".body-facts").textContent = `${surfaceText || "표면을 클릭하면 해당 위치의 태양시를 추정합니다."}\n${facts(focusName)}`;
+}
+setInterval(() => { if (!bodyPanel.hidden) showFacts(); }, 1000);
 
 const planetChoose = choosePlanet;
 choosePlanet = function (planet) {
+  if (blockPlanet) return;
   closeBody();
   planetChoose(planet);
   if (planet && Object.values(MOONS).some((m) => m[0] === planet.key)) camera.distance = planet.visualRadius * 9;
 };
 
-let downAt = null;
+let downAt = null, blockPlanet = false;
+// 가장 앞에 있는 태양·위성·명왕성을 클릭했는지 확인
+function bodyHit(e) {
+  const near = (x, y, r) => Math.hypot(e.clientX - x, e.clientY - y) <= Math.max(12, r + 3);
+  const hit = visibleBodies.filter((b) => near(b.x, b.y, b.r)).sort((a, b) => a.depth - b.depth)[0];
+  const covered = hit && projectedPlanets.some((p) => p.depth > 0 && p.depth < hit.depth && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.planetRadius * p.perspective);
+  return covered ? null : hit;
+}
+// 뒤에 있는 행성이 대신 선택되지 않게 먼저 확인
+sceneCanvas.addEventListener("pointerup", (e) => { blockPlanet = Boolean(bodyHit(e)); }, true);
 sceneCanvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
 sceneCanvas.addEventListener("pointerup", (e) => {
   if (e.button !== 0 || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-  const near = (x, y, r) => Math.hypot(e.clientX - x, e.clientY - y) <= Math.max(12, r + 3);
-  const moon = moonHits.find((m) => near(m.x, m.y, m.r));
-  if (moon) return openBody(moon.name);
-  for (const name of ["태양", "명왕성"]) {
-    const p = project(bodyPoint(name, julianDay(simulationTime)), window.innerWidth, window.innerHeight);
-    if (p.depth > 0 && near(p.x, p.y, bodyRadius(name) * p.perspective)) return openBody(name);
-  }
+  const hit = bodyHit(e);
+  blockPlanet = false;
+  if (!hit) return;
+  if (hit.name !== focusName) return openBody(hit.name);
+  inspectBody(hit.name, e);
+  showFacts();
 });
 
 /* 행성 크기 조절: 0 = 실제 비율 */
@@ -304,3 +364,9 @@ const layout = document.createElement("style");
 layout.textContent = "@media (max-width:700px){#size-range{width:100%}}@media (min-width:701px){.planet-tooltip{top:200px;max-height:calc(100vh - 430px)}}";
 document.head.append(layout);
 
+
+/* 안내 문구, 태양시 줄을 위로 */
+const notice = document.createElement("small");
+notice.textContent = NOTICE;
+document.querySelector("#planet-tooltip .planet-photo-frame").before(notice);
+document.getElementById("tooltip-name").after(document.getElementById("tooltip-dayphase"));

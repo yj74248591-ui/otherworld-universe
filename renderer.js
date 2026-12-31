@@ -25,6 +25,7 @@
     uniform vec3 uCameraPosition;
     uniform vec3 uTint;
     uniform float uIsEarth;
+    uniform float uEmissive;
     uniform float uIsBoundary;
     uniform float uIsAtmosphere;
     varying vec2 vUv;
@@ -43,6 +44,7 @@
         return;
       }
       float light = dot(normal, normalize(uSunPosition - vWorldPosition));
+      if (uEmissive > 0.0) { gl_FragColor = vec4(texture2D(uTexture, vUv).rgb * mix(uEmissive, 1.0, clamp(light, 0.0, 1.0)), 1.0); return; }
       float day = smoothstep(-0.12, 0.18, light);
       vec3 surface = texture2D(uTexture, vUv).rgb * uTint;
       if (uIsEarth > 0.5) {
@@ -280,7 +282,17 @@
         jupiter: ["assets/textures/2k_jupiter.jpg", "#e3b88e"],
         saturn: ["assets/textures/2k_saturn.jpg", "#dfce9d"],
         uranus: ["assets/textures/2k_uranus.jpg", "#8edbd5"],
-        neptune: ["assets/textures/2k_neptune.jpg", "#7898ed"]
+        neptune: ["assets/textures/2k_neptune.jpg", "#7898ed"],
+        sun: ["sun-map.jpg", "#888888"],
+        moon: ["moon-map.jpg", "#888888"],
+        io: ["io-map.jpg", "#888888"],
+        europa: ["europa-map.jpg", "#888888"],
+        ganymede: ["ganymede-map.jpg", "#888888"],
+        callisto: ["callisto-map.jpg", "#888888"],
+        phobos: ["phobos-map.jpg", "#888888"],
+        deimos: ["deimos-map.jpg", "#888888"],
+        titan: ["titan-map.jpg", "#888888"],
+        pluto: ["pluto-map.jpg", "#888888"]
       };
       for (const [key, [url, color]] of Object.entries(specs)) {
         const texture = gl.createTexture();
@@ -427,6 +439,7 @@
         gl.uniform3f(gl.getUniformLocation(program, "uTint"), ...planet.tint);
         gl.uniform1f(gl.getUniformLocation(program, "uIsEarth"), planet.key === "earth" ? 1 : 0);
         this.bindTexture(program, "uTexture", planet.key, 0);
+        gl.uniform1f(gl.getUniformLocation(program, "uEmissive"), planet.key === "sun" ? 1 : ["moon", "io", "europa", "ganymede", "callisto", "phobos", "deimos", "titan", "pluto"].includes(planet.key) ? 0.45 : 0);
         this.bindTexture(program, "uNightTexture", "earthNight", 1);
         this.bindTexture(program, "uCloudTexture", "earthClouds", 2);
         if (planet.rings) {

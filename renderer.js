@@ -292,7 +292,7 @@
         phobos: ["phobos-map.jpg", "#888888"],
         deimos: ["deimos-map.jpg", "#888888"],
         titan: ["titan-map.jpg", "#888888"],
-        pluto: ["pluto-map.jpg", "#888888"]
+        pluto: ["pluto-map.jpg?v=2", "#888888"]
       };
       for (const [key, [url, color]] of Object.entries(specs)) {
         const texture = gl.createTexture();

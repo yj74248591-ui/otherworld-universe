@@ -198,7 +198,7 @@ const CREDITS = {
 const NOTICE = "※ 사진·지도·위치는 실제와 다를 수 있습니다.";
 function bodyPhoto(name) {
   if (name === "태양") return ["sun.jpg", `텍스처: ${SSS} (구 모양으로 가공, 실제 관측 사진 아님)`];
-  return [`${KEYS[name]}-globe.jpg`, CREDITS[name] || "이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)"];
+  return [`${KEYS[name]}-globe.jpg?v=2`, CREDITS[name] || "이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)"];
 }
 
 /* 표면 클릭: 그 지점의 태양시 추정 */

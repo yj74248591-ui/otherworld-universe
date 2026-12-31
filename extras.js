@@ -112,11 +112,16 @@ function bodyModel(name, jd) {
   // 위성은 항상 같은 면이 행성을 향함
   let spin = 0;
   if (MOONS[name]) { const d = moonDirection(name, jd - 2451545, MOONS[name][2]); spin = Math.atan2(-d[1], -d[0]) * 180 / Math.PI; }
-  if (name === "명왕성") spin = (jd - 2451545) / 6.387 * -360;
+  if (name === "명왕성") {
+    // 사진이 찍힌 면이 처음에 햇빛을 받게 두고, 자전 주기대로 회전
+    const p = bodyPoint(name, jd);
+    spin = Math.atan2(-p[1], -p[0]) * 180 / Math.PI - (jd - loadedDay) / 6.387 * 360;
+  }
   if (name === "태양") spin = (jd - 2451545) / 25 * 360;
-  return { key: KEYS[name], tint: [1, 1, 1], obliquity: name === "명왕성" ? -60 : 0, rings: false, primeMeridian: [spin % 360, 0] };
+  return { key: KEYS[name], tint: [1, 1, 1], obliquity: 0, rings: false, primeMeridian: [spin % 360, 0] };
 }
 let visibleBodies = [];
+const loadedDay = julianDay(simulationTime);
 const baseRender = PlanetRenderer.prototype.render;
 PlanetRenderer.prototype.render = function (states, cam, timestamp) {
   const jd = julianDay(simulationTime), width = window.innerWidth, height = window.innerHeight;
@@ -188,7 +193,7 @@ const CREDITS = {
   "가니메데": `텍스처: ${celestia} · Askaniy Anpilogov, NASA/JPL, Björn Jónsson 외 · ${cc("licenses/by/3.0", "CC BY 3.0")} (크기 조정)`,
   "포보스": `텍스처: ${celestia} · Askaniy Anpilogov, P. Stooke · ${cc("licenses/by/3.0", "CC BY 3.0")} (크기 조정, 실제 모양은 울퉁불퉁함)`,
   "데이모스": `텍스처: ${celestia} · P. Stooke · ${cc("publicdomain/zero/1.0", "CC0")} (실제 모양은 울퉁불퉁함)`,
-  "명왕성": `텍스처: ${celestia} · Askaniy Anpilogov · ${cc("licenses/by-nc-sa/3.0", "CC BY-NC-SA 3.0, 비상업용")} (크기 조정)`
+  "명왕성": `사진: ${link("https://images.nasa.gov/details/PIA19952", "NASA/JHUAPL/SwRI")} (색 강조) · 3D 지도: 이 사진을 구에 입히고, 안 찍힌 면은 ${celestia} (Askaniy Anpilogov) 지도 가공 · ${cc("licenses/by-nc-sa/3.0", "CC BY-NC-SA 3.0, 비상업용")}`
 };
 const NOTICE = "※ 사진·지도·위치는 실제와 다를 수 있습니다.";
 function bodyPhoto(name) {
@@ -259,6 +264,10 @@ function openBody(name) {
     const dir = moonDirection(name, jd - 2451545, MOONS[name][2]);
     camera.yaw = Math.atan2(dir[1], dir[0]) + 0.5;
     camera.pitch = 0.3;
+  }
+  if (name === "명왕성") {
+    camera.yaw = bodyModel(name, jd).primeMeridian[0] * Math.PI / 180;
+    camera.pitch = 0.12;
   }
   const [src, credit] = bodyPhoto(name);
   bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>${name}</strong>

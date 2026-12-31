@@ -665,7 +665,7 @@ function drawScene() {
     if (isSelected || (isHovered && !selectedPlanet)) {
       sceneContext.fillStyle = "#f5f0ff";
       sceneContext.font = '600 12px system-ui, "Malgun Gothic", sans-serif';
-      sceneContext.fillText(item.planet.name, item.x + item.radius + 9, item.y - item.radius - 6);
+      // 이름은 extras.js에서 항상 표시
     }
   }
   updateTooltip(selectedPlanet);

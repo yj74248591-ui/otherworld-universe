@@ -62,7 +62,6 @@ drawSun = function (context, width, height) {
   context.beginPath(); context.arc(c.x, c.y, r * 1.8, 0, 2 * Math.PI); context.arc(c.x, c.y, r, 0, 2 * Math.PI, true); context.fill();
   context.fillStyle = "#f5ddb3";
   context.font = '11px "DM Mono", "Malgun Gothic", sans-serif';
-  context.fillText("태양", c.x + r + 6, c.y - 6);
 };
 
 /* 위성: 거리는 보이도록 줄임. [행성, 표시 거리(행성 반지름 배), 공전일, 반지름 km, 질량(지구=1), 중력, 평균 기온, 하루(시간), 속도 km/s, 실제 거리 km, NASA 사진, 출처] */
@@ -151,6 +150,37 @@ function orbitLine(points, hidden) {
   sceneContext.stroke();
 }
 
+// 모든 천체 이름을 항상 표시 (겹치면 아래로 내림)
+function drawNames(jd) {
+  const ctx = sceneContext, width = window.innerWidth, height = window.innerHeight, placed = [];
+  const put = (text, point, color, gap = 0) => {
+    const p = project(point, width, height);
+    if (p.depth <= 0 || p.x < 0 || p.x > width || p.y < 0 || p.y > height) return;
+    const x = p.x + Math.min(gap * p.perspective, 200) + 7, w = ctx.measureText(text).width;
+    let y = p.y + 4;
+    while (placed.some((b) => x < b.x + b.w + 4 && x + w + 4 > b.x && Math.abs(y - b.y) < 13)) y += 13;
+    placed.push({ x, y, w });
+    if (y - p.y > 10) { // 밀려난 이름은 선으로 연결
+      ctx.strokeStyle = "rgba(220,215,230,.3)";
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(x - 2, y - 4); ctx.stroke();
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  };
+  put("태양", [0, 0, 0], "#f5ddb3", SUN_RADIUS);
+  for (const item of projectedPlanets) {
+    if (item.depth > 0 && item.planetRadius * item.perspective < 3) {
+      ctx.fillStyle = item.planet.color;
+      ctx.beginPath(); ctx.arc(item.x, item.y, 3, 0, 2 * Math.PI); ctx.fill();
+    }
+    put(item.planet.name, item.point, "#f5f0ff", item.planetRadius);
+  }
+  put("명왕성", currentPosition(pluto, jd), "#d9c3a5", bodyRadius("명왕성"));
+  for (const name of Object.keys(MOONS)) put(name, bodyPoint(name, jd), "#c9c6c0", bodyRadius(name));
+  const side = camera.yaw + 2;
+  for (const [text, a] of [["소행성대", 2.8], ["카이퍼대", 44]]) put(text, [a * Math.cos(side), a * Math.sin(side), 0], "#b7a98f");
+}
+
 const planetScene = drawScene;
 drawScene = function () {
   const jd = julianDay(simulationTime);
@@ -172,9 +202,7 @@ drawScene = function () {
   orbitLine(Array.from({ length: 241 }, (_, i) => currentPosition(pluto, jd + i * 90560 / 240)));
   ctx.font = '11px "Malgun Gothic", sans-serif';
   ctx.fillStyle = "#e4e0da";
-  for (const b of visibleBodies) {
-    if (b.name !== "태양") ctx.fillText(b.name, b.x + b.r + 4, b.y + 4);
-  }
+  drawNames(jd);
 };
 
 /* 태양·명왕성·위성 정보창 */
@@ -320,7 +348,7 @@ sceneCanvas.addEventListener("pointerup", (e) => {
 /* 행성 크기 조절: 0 = 실제 비율 */
 const sizeBox = document.createElement("div");
 sizeBox.style.cssText = "position:absolute;z-index:4;left:28px;top:245px;width:190px;display:grid;gap:6px;padding:10px;border:1px solid rgba(226,214,245,.2);background:rgba(13,11,22,.9);color:#f1eee7;font-size:11px";
-sizeBox.innerHTML = `<label for="size-range">UI 크기 (태양 제외) <output>0</output></label><input id="size-range" type="range" min="0" max="100" value="0">`;
+sizeBox.innerHTML = `<label for="size-range">행성 크기 <output>0</output></label><input id="size-range" type="range" min="0" max="100" value="0">`;
 universeScreen.append(sizeBox);
 sizeBox.querySelector("input").oninput = (e) => {
   const next = 1 + Number(e.target.value) * 0.3;

@@ -371,7 +371,7 @@
         camera.target[2] + camera.distance * Math.sin(camera.pitch)
       ];
       const view = lookAt(eye, camera.target, [0, 0, 1]);
-      const projection = perspective(48 * Math.PI / 180, aspect, Math.max(1e-5, camera.distance * 0.02), camera.distance * 2 + 500);
+      const projection = perspective(48 * Math.PI / 180, aspect, Math.max(1e-8, camera.distance * 0.02), camera.distance * 2 + 500);
       return { eye, viewProjection: multiply(projection, view) };
     }
 
@@ -417,7 +417,9 @@
       const gl = this.gl;
       const width = this.canvas.width;
       const height = this.canvas.height;
-      const { eye, viewProjection } = this.matrices(camera, width / height);
+      // 작은 위성이 떨리지 않게 보고 있는 지점을 원점으로 두고 계산
+      const origin = camera.target;
+      const { eye, viewProjection } = this.matrices({ ...camera, target: [0, 0, 0] }, width / height);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearColor(0, 0, 0, 0);
@@ -425,12 +427,12 @@
       gl.useProgram(this.glProgram);
       this.bindMesh(this.glProgram, this.sphere);
       const program = this.glProgram;
-      gl.uniform3f(gl.getUniformLocation(program, "uSunPosition"), 0, 0, 0);
+      gl.uniform3f(gl.getUniformLocation(program, "uSunPosition"), -origin[0], -origin[1], -origin[2]);
       gl.uniform3f(gl.getUniformLocation(program, "uCameraPosition"), eye[0], eye[1], eye[2]);
       gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 0);
       gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 0);
       for (const { planet, position, radius } of planetStates) {
-        const { transform } = this.modelMatrix(planet, position, timestamp);
+        const { transform } = this.modelMatrix(planet, position.map((v, i) => v - origin[i]), timestamp);
         const size = radius;
         const scaled = new Float32Array(transform);
         scaled[0] *= size; scaled[1] *= size; scaled[2] *= size;

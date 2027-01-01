@@ -241,9 +241,16 @@ const CREDITS = {
   "명왕성": `사진: ${link("https://images.nasa.gov/details/PIA19952", "NASA/JHUAPL/SwRI")} (색 강조) · 3D 지도: 이 사진을 구에 입히고, 안 찍힌 면은 ${celestia} (Askaniy Anpilogov) 지도 가공 · ${cc("licenses/by-nc-sa/3.0", "CC BY-NC-SA 3.0, 비상업용")}`
 };
 const NOTICE = "※ 사진·지도·위치는 실제와 다를 수 있습니다.";
+const arrow = (href, text) => `<a class="planet-photo-credit" href="${href}" target="_blank" rel="noopener">${text} ↗</a>`;
+const SSS_PAGE = "https://www.solarsystemscope.com/textures/";
+// [사진 파일, 사진 아래 출처]
 function bodyPhoto(name) {
-  if (name === "태양") return ["sun.jpg", `텍스처: ${SSS} (구 모양으로 가공, 실제 관측 사진 아님)`];
-  return [`${KEYS[name]}-globe.jpg?v=2`, CREDITS[name] || "이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)"];
+  if (name === "태양") return ["sun.jpg", arrow(SSS_PAGE, "태양 텍스처 · Solar System Scope · CC BY 4.0 · 출처")];
+  if (name === "달") return ["moon-globe.jpg", arrow(SSS_PAGE, "달 텍스처 · Solar System Scope · CC BY 4.0 · 출처")];
+  if (name === "명왕성") return ["pluto-globe.jpg?v=2", arrow("https://images.nasa.gov/details/PIA19952", "New Horizons 명왕성 (색 강조) · NASA/JHUAPL/SwRI · NASA 출처")];
+  const src = `${KEYS[name]}-globe.jpg`;
+  if (CREDITS[name]) return [src, arrow("https://github.com/CelestiaProject/CelestiaContent", `${name} 지도 렌더링 · CelestiaContent · 출처`)];
+  return [src, `<span class="planet-photo-credit">${name} · 이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)</span>`];
 }
 
 /* 표면 클릭: 그 지점의 태양시 추정 */
@@ -271,24 +278,30 @@ function inspectBody(name, event) {
 
 function facts(name) {
   const jd = julianDay(simulationTime), point = bodyPoint(name, jd);
-  const utc = formatDate(simulationTime);
-  if (name === "태양") return `공전 주기　약 2억 3천만 년 (은하 중심)\n공전 속도　약 230 km/s\n지구에서의 거리　${fromEarth(point)}\n하루(자전)　약 25일 (적도)\n반지름　696,340 km\n질량　지구의 약 333,000배\n표면중력　274 m/s²\n표면 온도　약 5,500°C\n현지 시각　정해진 시간대 없음\n기준 시각　${utc}`;
+  const rows = (period, speed, distance, day, radius, mass, gravity, temp, spin) =>
+    `공전 주기　${period}\n${speed}\n지구에서의 거리　${distance}\n\n하루 길이　${day}\n반지름　${radius} km\n질량　지구의 ${mass}배\n표면중력　${gravity} m/s²\n평균 기온　${temp}\n\n자전 주기　${spin}\n3D 텍스처 준비됨`;
+  if (name === "태양") return rows("약 2억 3천만 년 (은하 중심)", "공전 속도　약 230 km/s", fromEarth(point), "약 25일 (적도 자전)", "696,340", "약 333,000", 274, "약 5,500°C (표면)", "약 25일 (적도)");
   if (name === "명왕성") {
     const speed = 29.78 * Math.sqrt(2 / Math.hypot(...point) - 1 / 39.48);
-    return `공전 주기　약 248년\n현재 공전 속도　${speed.toFixed(2)} km/s\n지구에서의 거리　${fromEarth(point)}\n하루 길이　153.3시간\n반지름　1,188 km\n질량　지구의 0.0022배\n표면중력　0.62 m/s²\n평균 기온　약 -225°C\n자전 주기　6.387일 · 역행 자전\n현지 태양시　모름 (계산 안 함)\n기준 시각　${utc}`;
+    return rows("약 248년", `현재 공전 속도　${speed.toFixed(2)} km/s`, fromEarth(point), "153.3시간", "1,188", "0.0022", 0.62, "약 -225°C", "6.387일 · 역행 자전");
   }
   const [, , period, km, mass, gravity, temp, day, speed, far] = MOONS[name];
   const host = hostOf(name);
-  let local = "모름 (위치가 실제와 다른 표현)";
-  if (name === "달") {
-    const earth = currentPosition(host, jd), dir = moonDirection(name, jd - 2451545, period);
-    const angle = Math.atan2(-dir[1], -dir[0]) - Math.atan2(-earth[1], -earth[0]);
-    const hour = ((12 + angle * 12 / Math.PI) % 24 + 24) % 24;
-    local = `앞면 중앙 약 ${Math.floor(hour)}시 (추정)`;
-  }
   // 위성과 지구 사이 거리는 그 행성까지의 거리로 근사 (달은 평균 거리)
   const distance = name === "달" ? "평균 384,400 km" : `약 ${fromEarth(currentPosition(host, jd))}`;
-  return `공전 주기　${period}일 (${host.name} 둘레)\n평균 공전 속도　${speed} km/s\n지구에서의 거리　${distance}\n행성과의 거리　${far} km\n하루 길이　${day}시간\n반지름　${km.toLocaleString("ko-KR")} km\n질량　지구의 ${mass}배\n표면중력　${gravity} m/s²\n평균 기온　${temp}\n자전 주기　${period}일 (공전과 같음)\n현지 태양시　${local}\n기준 시각　${utc}`;
+  return rows(`${period}일 (${host.name} 둘레)`, `평균 공전 속도　${speed} km/s`, `${distance}\n행성과의 거리　${far} km`, `${day}시간`,
+    km.toLocaleString("ko-KR"), mass, gravity, temp, `${period}일 (공전과 같음)`);
+}
+
+// 지구 정보창 아래쪽과 같은 출처·안내 묶음
+function bodySources(name) {
+  const orbit = name === "명왕성" ? link("https://ssd.jpl.nasa.gov/planets/approx_pos.html", "NASA/JPL 근사 행성 위치")
+    : name === "달" ? "평균 궤도 근사식 (방향은 추정)"
+    : name === "태양" ? "지도의 원점 (은하 공전 수치는 근삿값)" : "공전 주기만 반영 (현재 위치는 실제와 다름)";
+  const texture = name === "태양" ? `텍스처: ${SSS}` : CREDITS[name] || "텍스처: 이 사이트에서 직접 만든 표현";
+  return `<div class="planet-data-credits"><small>3D ${texture}</small><small>공전 요소: ${orbit}</small>
+<small>수치: ${link("https://nssdc.gsfc.nasa.gov/planetary/factsheet/", "NASA GSFC 행성 자료")} (근삿값)</small></div>
+<small class="planet-approximation">크기 비율은 실제와 같지만 잘 보이도록 궤도에 비해 확대했고, 위성과 행성 사이 거리는 줄였습니다. 태양시는 시각화를 바탕으로 한 추정이며 시민 시각이 아닙니다.</small>`;
 }
 
 function closeBody() {
@@ -307,7 +320,10 @@ function openBody(name) {
   camera.distance = radius * (name === "태양" ? 7 : 8);
   if (MOONS[name]) {
     const dir = moonDirection(name, jd - 2451545, MOONS[name][2]);
-    camera.yaw = Math.atan2(dir[1], dir[0]) + 0.5;
+    // 햇빛 받는 면이 보이는 쪽에서 시작 (행성 속으로 들어가면 반대쪽으로)
+    const p = bodyPoint(name, jd), sunward = Math.atan2(-p[1], -p[0]), toHost = Math.atan2(-dir[1], -dir[0]);
+    camera.yaw = sunward + 0.6;
+    if (Math.cos(camera.yaw - toHost) > 0.6) camera.yaw = sunward - 0.9;
     camera.pitch = 0.3;
   }
   if (name === "명왕성") {
@@ -318,9 +334,10 @@ function openBody(name) {
   bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>${name}</strong>
 <span class="body-sun"></span>
 <small>${NOTICE}</small>
-<img src="${src}" alt="${name}" style="display:block;width:100%;max-height:200px;object-fit:contain;background:#000">
-<small>${credit}</small><span class="body-facts" style="white-space:pre-line;line-height:1.8"></span>
-<small>수치: ${link("https://nssdc.gsfc.nasa.gov/planetary/factsheet/", "NASA 행성 자료")} 기준 근삿값 · 공전 요소: ${link("https://ssd.jpl.nasa.gov/planets/approx_pos.html", "NASA/JPL")}</small>`;
+<div class="planet-photo-frame"><img id="body-photo" src="${src}" alt="${name}" style="display:block;width:100%;max-height:180px;object-fit:contain;background:#000"></div>
+${credit}
+<span class="body-facts" style="white-space:pre-line;line-height:1.8"></span>
+${bodySources(name)}`;
   const img = bodyPanel.querySelector("img");
   img.onerror = () => img.replaceWith("사진을 불러오지 못했어요. 출처 링크에서 볼 수 있습니다.");
   bodyPanel.querySelector("button").onclick = closeBody;

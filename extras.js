@@ -192,7 +192,12 @@ function drawNames(jd) {
   }
   for (const [text, a] of [["소행성대", 2.8], ["카이퍼대", 44]]) {
     const point = [a * Math.cos(2.4), a * Math.sin(2.4), 0]; // 고정된 위치
-    above(text, point, 0, "#b7a98f", () => { choosePlanet(null); camera.target = point; camera.distance = a / 3; });
+    above(text, point, 0, "#b7a98f", () => {
+      if (text === "소행성대") return openAsteroidBelt();
+      choosePlanet(null);
+      camera.target = point;
+      camera.distance = a / 3;
+    });
   }
   ctx.restore();
 }
@@ -240,17 +245,32 @@ const CREDITS = {
   "데이모스": `텍스처: ${celestia} · P. Stooke · ${cc("publicdomain/zero/1.0", "CC0")} (실제 모양은 울퉁불퉁함)`,
   "명왕성": `사진: ${link("https://images.nasa.gov/details/PIA19952", "NASA/JHUAPL/SwRI")} (색 강조) · 3D 지도: 이 사진을 구에 입히고, 안 찍힌 면은 ${celestia} (Askaniy Anpilogov) 지도 가공 · ${cc("licenses/by-nc-sa/3.0", "CC BY-NC-SA 3.0, 비상업용")}`
 };
+const SMALL_BODY_PHOTOS = {
+  "달": ["moon-galileo.jpg", "Earth Moon", "Galileo 촬영 이미지"],
+  "포보스": ["phobos-mro.jpg", "Phobos from 6,800 Kilometers Color", "Mars Reconnaissance Orbiter/HiRISE 촬영 이미지"],
+  "데이모스": ["deimos-mro.jpg", "Martian Moon Deimos in High Resolution", "Mars Reconnaissance Orbiter 촬영 이미지"],
+  "이오": ["io-galileo.jpg", "Global image of Io true color", "Galileo 관측 기반 전구 컬러 이미지"],
+  "유로파": ["europa-galileo.jpg", "Natural and False Color Views of Europa", "Galileo 촬영 두 장면 · 자연색/가색 비교 합성"],
+  "가니메데": ["ganymede-galileo.jpg", "Ganymede Color Global", "Galileo 자연색 관측 이미지"],
+  "칼리스토": ["callisto-galileo.jpg", "Global Callisto in Color", "Galileo 관측 기반 전구 컬러 이미지"],
+  "타이탄": ["titan-cassini.jpg", "Cassini View of Titan: Natural Color Composite", "Cassini 자연색 합성 이미지"]
+};
 const NOTICE = "※ 사진·지도·위치는 실제와 다를 수 있습니다.";
 const arrow = (href, text) => `<a class="planet-photo-credit" href="${href}" target="_blank" rel="noopener">${text} ↗</a>`;
 const SSS_PAGE = "https://www.solarsystemscope.com/textures/";
-// [사진 파일, 사진 아래 출처]
+// [이미지 파일, 출처 링크, 대체 텍스트]
 function bodyPhoto(name) {
-  if (name === "태양") return ["sun.jpg", arrow(SSS_PAGE, "태양 텍스처 · Solar System Scope · CC BY 4.0 · 출처")];
-  if (name === "달") return ["moon-globe.jpg", arrow(SSS_PAGE, "달 텍스처 · Solar System Scope · CC BY 4.0 · 출처")];
-  if (name === "명왕성") return ["pluto-globe.jpg?v=2", arrow("https://images.nasa.gov/details/PIA19952", "New Horizons 명왕성 (색 강조) · NASA/JHUAPL/SwRI · NASA 출처")];
+  if (name === "태양") return ["sun.jpg", arrow(SSS_PAGE, "태양 텍스처 · Solar System Scope · CC BY 4.0 · 출처"), "태양 · Solar System Scope 텍스처"];
+  if (name === "명왕성") return ["pluto-globe.jpg?v=2", arrow("https://images.nasa.gov/details/PIA19952", "New Horizons 명왕성 (색 강조) · NASA/JHUAPL/SwRI · NASA 출처"), "명왕성 · New Horizons 색 강조 이미지"];
+  if (SMALL_BODY_PHOTOS[name]) {
+    const [file, title, description] = SMALL_BODY_PHOTOS[name];
+    const nasaId = MOONS[name][10];
+    const credit = MOONS[name][11];
+    return [`assets/photos/${file}`, arrow(`https://images.nasa.gov/details/${nasaId}`, `${title} · ${credit} · ${description}`), `${name} · ${title} · ${description}`];
+  }
   const src = `${KEYS[name]}-globe.jpg`;
-  if (CREDITS[name]) return [src, arrow("https://github.com/CelestiaProject/CelestiaContent", `${name} 지도 렌더링 · CelestiaContent · 출처`)];
-  return [src, `<span class="planet-photo-credit">${name} · 이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)</span>`];
+  if (CREDITS[name]) return [src, arrow("https://github.com/CelestiaProject/CelestiaContent", `${name} 3D 표면 지도 렌더링 · CelestiaContent · 출처`), `${name} · CelestiaContent 표면 지도 렌더링`];
+  return [src, `<span class="planet-photo-credit">${name} · 이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)</span>`, `${name} · 이 사이트에서 직접 만든 표현 (실제 관측 사진 아님)`];
 }
 
 /* 표면 클릭: 그 지점의 태양시 추정 */
@@ -330,11 +350,11 @@ function openBody(name) {
     camera.yaw = bodyModel(name, jd).primeMeridian[0] * Math.PI / 180;
     camera.pitch = 0.12;
   }
-  const [src, credit] = bodyPhoto(name);
+  const [src, credit, photoAlt] = bodyPhoto(name);
   bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>${name}</strong>
 <span class="body-sun"></span>
 <small>${NOTICE}</small>
-<div class="planet-photo-frame"><img id="body-photo" src="${src}" alt="${name}" style="display:block;width:100%;max-height:180px;object-fit:contain;background:#000"></div>
+<div class="planet-photo-frame"><img id="body-photo" src="${src}" alt="${photoAlt}" style="display:block;width:100%;max-height:180px;object-fit:contain;background:#000"></div>
 ${credit}
 <span class="body-facts" style="white-space:pre-line;line-height:1.8"></span>
 ${bodySources(name)}`;
@@ -344,6 +364,24 @@ ${bodySources(name)}`;
   showFacts();
   bodyPanel.hidden = false;
 }
+
+function openAsteroidBelt() {
+  choosePlanet(null);
+  focusName = null;
+  camera.target = [2.8 * Math.cos(2.4), 2.8 * Math.sin(2.4), 0];
+  camera.distance = 2.8 / 3;
+  bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>소행성대 · 실제 탐사선 사진</strong>
+<small>점들은 실제 소행성의 위치가 아닌 분포 시각화입니다. 아래는 소행성대 전체 사진이 아니라 NEAR Shoemaker가 촬영한 실제 소행성 433 에로스의 대표 사진입니다.</small>
+<div class="planet-photo-frame"><img src="assets/photos/eros.jpg" alt="NEAR Shoemaker가 촬영한 소행성 433 에로스의 대형 분화구" style="display:block;width:100%;max-height:180px;object-fit:contain;background:#000"></div>
+${arrow("https://images.nasa.gov/details/PIA02481", "Large Crater on Eros · NASA/JPL/JHUAPL · NEAR Shoemaker 실제 관측 사진")}
+<small>사진 촬영: 2000-06-10 · 사진 설명과 제작자 정보는 NASA 이미지 자료 레코드에서 확인했습니다.</small>`;
+  bodyPanel.querySelector("button").onclick = closeBody;
+  bodyPanel.querySelector("img").onerror = (event) => {
+    event.currentTarget.replaceWith("사진을 불러오지 못했어요. 출처 링크에서 확인해 주세요.");
+  };
+  bodyPanel.hidden = false;
+}
+
 function showFacts() {
   bodyPanel.querySelector(".body-sun").textContent = surfaceText || "표면을 클릭하면 해당 위치의 태양시를 추정합니다.";
   bodyPanel.querySelector(".body-facts").textContent = facts(focusName);

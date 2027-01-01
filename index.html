@@ -22,12 +22,13 @@
 
     <section class="universe-screen" id="universe-screen" aria-label="3D 태양계 탐사 지도" hidden>
       <canvas id="planet-globe" aria-label="텍스처와 조명이 적용된 3D 행성"></canvas>
-      <canvas id="solar-scene" aria-label="마우스로 탐색하는 3D 태양계 지도"></canvas>
+      <canvas id="solar-scene" tabindex="0" aria-label="마우스와 WASD로 탐색하는 3D 태양계 지도"></canvas>
       <header class="scene-header">
         <div>
           <p class="scene-eyebrow" id="scene-eyebrow">태양계 탐사 · 태양 중심 좌표</p>
           <h1 id="scene-title">태양계 지도</h1>
           <p class="scene-caption" id="scene-caption">기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성끼리 크기 비율은 실제 (궤도 대비 확대)</p>
+          <p class="scene-controls-hint">왼쪽 드래그: 보기 · 오른쪽 드래그: 이동 · WASD: 이동 · 휠: 확대/축소</p>
         </div>
         <div class="explorer-badge"><span class="status-dot"></span><span id="explorer-name">탐험가</span></div>
       </header>
@@ -79,6 +80,10 @@
         <small id="planet-texture-status" role="status"></small>
         <div class="earth-time-controls" id="earth-time-controls" hidden>
           <label for="timezone-country">지구 · 국가별 실제 현지 시각</label>
+          <input id="country-search" type="search" list="country-search-options" autocomplete="off" placeholder="국가 검색" aria-label="국가 검색" />
+          <datalist id="country-search-options"></datalist>
+          <small id="country-search-status" role="status" aria-live="polite"></small>
+          <small class="country-outline-note">국가를 선택하면 지구에 파란색 테두리로 표시됩니다.</small>
           <select id="timezone-country" aria-label="국가 선택"></select>
           <div class="country-clocks" id="country-clocks" aria-live="polite"></div>
           <small id="earth-data-status" role="status">국가 경계와 시간대 자료를 불러오는 중…</small>
@@ -125,8 +130,8 @@
       </div>
     </section>
 
-    <script src="renderer.js?v=no-jitter-1"></script>
-    <script src="script.js?v=click-names-1"></script>
-    <script src="extras.js?v=no-jitter-1"></script>
+    <script src="renderer.js?v=country-outline-1"></script>
+    <script src="script.js?v=country-controls-1"></script>
+    <script src="extras.js?v=small-body-photo-sources-1"></script>
   </body>
 </html>

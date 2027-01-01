@@ -33,7 +33,7 @@
     varying vec3 vWorldPosition;
     void main() {
       if (uIsBoundary > 0.5) {
-        gl_FragColor = vec4(0.65, 0.88, 1.0, 0.78);
+        gl_FragColor = vec4(0.08, 0.48, 1.0, 0.98);
         return;
       }
       vec3 normal = normalize(vNormal);
@@ -255,6 +255,9 @@
       this.textureHandles = new Map();
       this.boundaryBuffer = null;
       this.boundaryVertexCount = 0;
+      this.countryBoundaryPositions = new Map();
+      this.countryFeatures = new Map();
+      this.selectedCountryCode = null;
       this.initializeTextures();
       this.resize();
     }
@@ -335,32 +338,70 @@
     }
 
     setCountryBoundaries(geojson) {
-      const positions = [];
+      const countryPositions = new Map();
+      this.countryFeatures = new Map();
       const vectorFor = ([longitude, latitude]) => {
         const lon = longitude * Math.PI / 180;
         const lat = latitude * Math.PI / 180;
         return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)];
       };
-      const addRing = (ring) => {
+      const addRing = (positions, ring) => {
         for (let index = 1; index < ring.length; index += 1) {
           const first = vectorFor(ring[index - 1]);
           const second = vectorFor(ring[index]);
-          positions.push(first[0] * 1.004, first[1] * 1.004, first[2] * 1.004);
-          positions.push(second[0] * 1.004, second[1] * 1.004, second[2] * 1.004);
+          positions.push(first[0] * 1.006, first[1] * 1.006, first[2] * 1.006);
+          positions.push(second[0] * 1.006, second[1] * 1.006, second[2] * 1.006);
         }
       };
       for (const feature of geojson.features || []) {
         const geometry = feature.geometry;
         if (!geometry) continue;
-        if (geometry.type === "Polygon") geometry.coordinates.forEach(addRing);
-        if (geometry.type === "MultiPolygon") geometry.coordinates.forEach((polygon) => polygon.forEach(addRing));
+        const properties = feature.properties || {};
+        const code = properties.ISO_A2_EH && properties.ISO_A2_EH !== "-99"
+          ? properties.ISO_A2_EH
+          : properties.ISO_A2 && properties.ISO_A2 !== "-99" ? properties.ISO_A2 : properties.POSTAL;
+        if (!code) continue;
+        const positions = countryPositions.get(code) || [];
+        this.countryFeatures.set(code, feature);
+        if (geometry.type === "Polygon") geometry.coordinates.forEach((ring) => addRing(positions, ring));
+        if (geometry.type === "MultiPolygon") geometry.coordinates.forEach((polygon) => polygon.forEach((ring) => addRing(positions, ring)));
+        countryPositions.set(code, positions);
       }
+      this.countryBoundaryPositions = countryPositions;
+      this.setSelectedCountry(this.selectedCountryCode);
+    }
+
+    setSelectedCountry(code) {
+      this.selectedCountryCode = code || null;
       const gl = this.gl;
       if (this.boundaryBuffer) gl.deleteBuffer(this.boundaryBuffer);
+      this.boundaryBuffer = null;
+      const positions = this.countryBoundaryPositions.get(this.selectedCountryCode) || [];
+      this.boundaryVertexCount = positions.length / 3;
+      if (!positions.length) return;
       this.boundaryBuffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.boundaryBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
-      this.boundaryVertexCount = positions.length / 3;
+    }
+
+    countryDirection(code, planet, timestamp) {
+      const feature = this.countryFeatures.get(code);
+      if (!feature) return null;
+      const properties = feature.properties || {};
+      if (!Number.isFinite(properties.LABEL_X) || !Number.isFinite(properties.LABEL_Y)) return null;
+      const longitude = properties.LABEL_X * Math.PI / 180;
+      const latitude = properties.LABEL_Y * Math.PI / 180;
+      const local = [
+        Math.cos(latitude) * Math.cos(longitude),
+        Math.sin(latitude),
+        -Math.cos(latitude) * Math.sin(longitude)
+      ];
+      const { transform } = this.modelMatrix(planet, [0, 0, 0], timestamp);
+      return normalize([
+        transform[0] * local[0] + transform[4] * local[1] + transform[8] * local[2],
+        transform[1] * local[0] + transform[5] * local[1] + transform[9] * local[2],
+        transform[2] * local[0] + transform[6] * local[1] + transform[10] * local[2]
+      ]);
     }
 
     matrices(camera, aspect) {
@@ -462,7 +503,10 @@
           gl.disable(gl.BLEND);
           gl.uniform1f(gl.getUniformLocation(program, "uIsAtmosphere"), 0);
         }
-        if (false) { // 국경선 끔
+        if (planet.key === "earth" && this.boundaryBuffer && this.boundaryVertexCount) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
           gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 1);
           this.setMatrix(program, scaled, viewProjection);
           gl.bindBuffer(gl.ARRAY_BUFFER, this.boundaryBuffer);
@@ -475,6 +519,8 @@
           gl.drawArrays(gl.LINES, 0, this.boundaryVertexCount);
           gl.enableVertexAttribArray(uv);
           gl.uniform1f(gl.getUniformLocation(program, "uIsBoundary"), 0);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
           this.bindMesh(program, this.sphere);
         }
       }

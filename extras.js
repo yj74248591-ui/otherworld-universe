@@ -150,36 +150,53 @@ function orbitLine(points, hidden) {
   sceneContext.stroke();
 }
 
-// 모든 천체 이름을 항상 표시 (겹치면 아래로 내림)
+// 천체 이름: 천체 위에 고정해서 표시하고, 이름을 클릭하면 이동
+let nameBoxes = [];
 function drawNames(jd) {
-  const ctx = sceneContext, width = window.innerWidth, height = window.innerHeight, placed = [];
-  const put = (text, point, color, gap = 0) => {
-    const p = project(point, width, height);
-    if (p.depth <= 0 || p.x < 0 || p.x > width || p.y < 0 || p.y > height) return;
-    const x = p.x + Math.min(gap * p.perspective, 200) + 7, w = ctx.measureText(text).width;
-    let y = p.y + 4;
-    while (placed.some((b) => x < b.x + b.w + 4 && x + w + 4 > b.x && Math.abs(y - b.y) < 13)) y += 13;
-    placed.push({ x, y, w });
-    if (y - p.y > 10) { // 밀려난 이름은 선으로 연결
-      ctx.strokeStyle = "rgba(220,215,230,.3)";
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(x - 2, y - 4); ctx.stroke();
-    }
+  const ctx = sceneContext, width = window.innerWidth, height = window.innerHeight;
+  nameBoxes = [];
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.font = '12px "Malgun Gothic", sans-serif';
+  const write = (text, x, y, color, go) => {
+    const w = ctx.measureText(text).width;
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
+    nameBoxes.push({ x: x - w / 2 - 4, y: y - 12, w: w + 8, h: 16, go });
   };
-  put("태양", [0, 0, 0], "#f5ddb3", SUN_RADIUS);
+  const above = (text, point, radius, color, go) => {
+    const p = project(point, width, height);
+    if (p.depth <= 0 || p.x < 0 || p.x > width || p.y < 0 || p.y > height) return;
+    write(text, p.x, Math.max(14, p.y - radius * p.perspective - 7), color, go);
+  };
+  above("태양", [0, 0, 0], SUN_RADIUS, "#f5ddb3", () => openBody("태양"));
   for (const item of projectedPlanets) {
     if (item.depth > 0 && item.planetRadius * item.perspective < 3) {
       ctx.fillStyle = item.planet.color;
       ctx.beginPath(); ctx.arc(item.x, item.y, 3, 0, 2 * Math.PI); ctx.fill();
     }
-    put(item.planet.name, item.point, "#f5f0ff", item.planetRadius);
+    above(item.planet.name, item.point, item.planetRadius, "#f5f0ff", () => choosePlanet(item.planet));
   }
-  put("명왕성", currentPosition(pluto, jd), "#d9c3a5", bodyRadius("명왕성"));
-  for (const name of Object.keys(MOONS)) put(name, bodyPoint(name, jd), "#c9c6c0", bodyRadius(name));
-  const side = camera.yaw + 2;
-  for (const [text, a] of [["소행성대", 2.8], ["카이퍼대", 44]]) put(text, [a * Math.cos(side), a * Math.sin(side), 0], "#b7a98f");
+  above("명왕성", currentPosition(pluto, jd), bodyRadius("명왕성"), "#d9c3a5", () => openBody("명왕성"));
+  const sun = project([0, 0, 0], width, height), slots = {};
+  for (const [name, [key]] of Object.entries(MOONS)) {
+    const host = projectedPlanets.find((item) => item.planet.key === key);
+    const p = project(bodyPoint(name, jd), width, height);
+    if (p.depth <= 0 || host.depth <= 0) continue;
+    if (Math.hypot(p.x - host.x, p.y - host.y) > 28) {
+      above(name, bodyPoint(name, jd), bodyRadius(name), "#c9c6c0", () => openBody(name));
+    } else if (Math.hypot(host.x - sun.x, host.y - sun.y) > 60) { // 너무 몰려 있으면 확대할 때 표시
+      slots[key] = (slots[key] || 0) + 1;
+      write(name, host.x, host.y + 8 + 14 * slots[key], "#c9c6c0", () => openBody(name));
+    }
+  }
+  for (const [text, a] of [["소행성대", 2.8], ["카이퍼대", 44]]) {
+    const point = [a * Math.cos(2.4), a * Math.sin(2.4), 0]; // 고정된 위치
+    above(text, point, 0, "#b7a98f", () => { choosePlanet(null); camera.target = point; camera.distance = a / 3; });
+  }
+  ctx.restore();
 }
+const nameAt = (e) => nameBoxes.find((b) => e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h);
 
 const planetScene = drawScene;
 drawScene = function () {
@@ -333,12 +350,14 @@ function bodyHit(e) {
   return covered ? null : hit;
 }
 // 뒤에 있는 행성이 대신 선택되지 않게 먼저 확인
-sceneCanvas.addEventListener("pointerup", (e) => { blockPlanet = Boolean(bodyHit(e)); }, true);
+sceneCanvas.addEventListener("pointerup", (e) => { blockPlanet = Boolean(nameAt(e) || bodyHit(e)); }, true);
 sceneCanvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
 sceneCanvas.addEventListener("pointerup", (e) => {
   if (e.button !== 0 || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-  const hit = bodyHit(e);
+  const label = nameAt(e);
+  const hit = label ? null : bodyHit(e);
   blockPlanet = false;
+  if (label) return label.go();
   if (!hit) return;
   if (hit.name !== focusName) return openBody(hit.name);
   inspectBody(hit.name, e);
@@ -409,3 +428,4 @@ const notice = document.createElement("small");
 notice.textContent = NOTICE;
 document.querySelector("#planet-tooltip .planet-photo-frame").before(notice);
 document.getElementById("tooltip-name").after(document.getElementById("tooltip-dayphase"));
+sceneCanvas.addEventListener("pointermove", (e) => { if (!e.buttons && nameAt(e)) sceneCanvas.style.cursor = "pointer"; });

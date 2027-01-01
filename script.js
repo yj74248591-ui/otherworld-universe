@@ -956,7 +956,9 @@ sceneCanvas.addEventListener("pointerleave", () => {
 });
 sceneCanvas.addEventListener("wheel", (event) => {
   event.preventDefault();
-  camera.distance = Math.max(selectedPlanet ? selectedPlanet.visualRadius * 2.5 : (window.focusRadius ? window.focusRadius * 2.5 : 0.35), Math.min(110, camera.distance * Math.exp(event.deltaY * 0.001)));
+  // 확대·축소 제한 없음 (천체 속으로만 안 들어가게)
+  const surface = selectedPlanet ? selectedPlanet.visualRadius : (window.focusRadius || 0);
+  camera.distance = Math.max(surface * 1.15, 1e-6, Math.min(1e6, camera.distance * Math.exp(event.deltaY * 0.001)));
 }, { passive: false });
 
 minimapCanvas.addEventListener("click", (event) => {

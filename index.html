@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=big-sun-1" />
+    <link rel="stylesheet" href="styles.css?v=motion-controls-3" />
   </head>
   <body>
     <div class="noise"></div>
@@ -20,27 +20,25 @@
       </button>
     </main>
 
-    <section class="universe-screen" id="universe-screen" aria-label="3D 태양계 탐사 지도" hidden>
+    <section class="universe-screen" id="universe-screen" aria-label="3D 태양계 탐사" hidden>
       <canvas id="planet-globe" aria-label="텍스처와 조명이 적용된 3D 행성"></canvas>
-      <canvas id="solar-scene" tabindex="0" aria-label="마우스와 WASD로 탐색하는 3D 태양계 지도"></canvas>
+      <canvas id="solar-scene" tabindex="0" aria-label="마우스와 WASD로 탐색하는 3D 태양계"></canvas>
       <header class="scene-header">
         <div>
           <p class="scene-eyebrow" id="scene-eyebrow">태양계 탐사 · 태양 중심 좌표</p>
-          <h1 id="scene-title">태양계 지도</h1>
+          <h1 id="scene-title">태양계 탐사</h1>
           <p class="scene-caption" id="scene-caption">기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성끼리 크기 비율은 실제 (궤도 대비 확대)</p>
           <p class="scene-controls-hint">왼쪽 드래그: 보기 · 오른쪽 드래그: 이동 · WASD: 이동 · 휠: 확대/축소</p>
         </div>
         <div class="explorer-badge"><span class="status-dot"></span><span id="explorer-name">탐험가</span></div>
       </header>
 
-      <button class="view-toggle" id="view-toggle" type="button">태양 공전 보기 <span aria-hidden="true">↗</span></button>
-
-      <aside class="minimap-card" aria-label="태양계 전체 미니맵">
-        <div class="minimap-heading"><span>태양계 전체</span><span>위에서 본 모습</span></div>
-        <canvas id="solar-minimap" aria-label="행성 궤도 미니맵"></canvas>
-        <div class="minimap-footer">행성을 클릭해 확대 · 행성 크기 비율 실제 · 궤도 반지름 비율 유지</div>
-      </aside>
-
+      <div class="audio-controls" aria-label="우주 배경 음악">
+        <button id="audio-mute" type="button" aria-pressed="false">음악 끄기</button>
+        <label for="audio-volume">음량</label>
+        <input id="audio-volume" type="range" min="0" max="100" value="18" aria-label="우주 배경 음악 음량" />
+        <small id="audio-status" role="status" aria-live="polite"></small>
+      </div>
 
       <div class="coordinate-card" aria-live="polite">
         <span class="coordinate-label">시야 중심 · 태양 기준</span>
@@ -61,6 +59,15 @@
       <aside class="planet-tooltip" id="planet-tooltip" aria-label="선택한 행성 정보" aria-live="polite" hidden>
         <button class="planet-info-close" id="planet-info-close" type="button" aria-label="행성 선택 해제">×</button>
         <strong id="tooltip-name"></strong>
+        <div class="earth-time-controls" id="earth-time-controls" hidden>
+          <label for="country-search">국가 검색 · 현지 시각</label>
+          <input id="country-search" type="search" autocomplete="off" placeholder="국가 이름 검색" aria-label="국가 이름 검색" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="country-search-results" />
+          <div id="country-search-results" class="country-search-results" role="listbox" aria-label="국가 목록"></div>
+          <small id="country-search-status" role="status" aria-live="polite"></small>
+          <small class="country-outline-note">국가를 선택하면 지구에 파란색 테두리로 표시됩니다.</small>
+          <div class="country-clocks" id="country-clocks" aria-live="polite"></div>
+          <small id="earth-data-status" role="status">국가 경계와 시간대 자료를 불러오는 중…</small>
+        </div>
         <div class="planet-photo-frame">
           <img id="planet-photo" alt="" hidden />
           <span id="planet-photo-status" role="status">행성 사진을 불러오는 중…</span>
@@ -78,26 +85,10 @@
         <span id="tooltip-rotation"></span>
         <span id="tooltip-dayphase"></span>
         <small id="planet-texture-status" role="status"></small>
-        <div class="earth-time-controls" id="earth-time-controls" hidden>
-          <label for="timezone-country">지구 · 국가별 실제 현지 시각</label>
-          <input id="country-search" type="search" list="country-search-options" autocomplete="off" placeholder="국가 검색" aria-label="국가 검색" />
-          <datalist id="country-search-options"></datalist>
-          <small id="country-search-status" role="status" aria-live="polite"></small>
-          <small class="country-outline-note">국가를 선택하면 지구에 파란색 테두리로 표시됩니다.</small>
-          <select id="timezone-country" aria-label="국가 선택"></select>
-          <div class="country-clocks" id="country-clocks" aria-live="polite"></div>
-          <small id="earth-data-status" role="status">국가 경계와 시간대 자료를 불러오는 중…</small>
-        </div>
         <small class="planet-approximation">공전은 NASA/JPL 근사 궤도 요소를 사용합니다. 행성끼리의 크기 비율은 실제와 같지만, 잘 보이도록 궤도 거리에 비해 크게 확대했습니다. 태양도 같은 비율입니다. 멀리서 작은 행성은 점으로 표시합니다. 소행성대·카이퍼대의 점은 분포를 나타낸 표현입니다. 현지 태양시는 IAU 자전 위상과 단순화한 축 기울기 기반 추정이며 시민 시각이 아닙니다.</small>
       </aside>
       <div class="scene-asset-status" id="scene-asset-status" role="status" aria-live="polite">3D 행성 자산을 불러오는 중…</div>
 
-      <aside class="galaxy-info" id="galaxy-info" aria-label="태양의 은하 공전 정보">
-        <strong>우리 은하 속 태양</strong>
-        <span>은하 중심에서 약 26,000광년 · 공전 속도 약 220km/s</span>
-        <span id="galaxy-period">실제 공전 주기 약 2억 3천만 년</span>
-        <small>이 화면은 60초에 1회전하는 가속 시각화이며, 실제 시간·거리·은하 형태의 비율과 다릅니다.</small>
-      </aside>
     </section>
 
     <section class="onboarding-panel" id="terms-panel" role="dialog" aria-modal="true" aria-labelledby="terms-title" hidden>
@@ -131,7 +122,7 @@
     </section>
 
     <script src="renderer.js?v=country-outline-1"></script>
-    <script src="script.js?v=country-controls-1"></script>
+    <script src="script.js?v=motion-controls-3"></script>
     <script src="extras.js?v=small-body-photo-sources-1"></script>
   </body>
 </html>

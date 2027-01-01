@@ -145,7 +145,7 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
   gap: 24px;
   pointer-events: none;
 }
-.scene-eyebrow, .coordinate-label, .coordinate-note, .minimap-footer, .time-label, .scene-caption {
+.scene-eyebrow, .coordinate-label, .coordinate-note, .time-label, .scene-caption {
   color: #aaa4b5;
   font-family: "DM Mono", monospace;
   font-size: 10px;
@@ -155,24 +155,6 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
 .scene-header h1 { margin: 0; font-size: clamp(20px, 3vw, 28px); font-weight: 600; letter-spacing: -.06em; }
 .scene-caption { margin: 8px 0 0; color: #8f899c; font-size: 9px; }
 .scene-controls-hint { margin: 7px 0 0; color: #a7a0b2; font-size: 9px; }
-.view-toggle {
-  position: absolute;
-  z-index: 4;
-  top: 142px;
-  left: 36px;
-  display: flex;
-  min-height: 36px;
-  align-items: center;
-  gap: 16px;
-  padding: 0 12px;
-  border: 1px solid rgba(226,214,245,.2);
-  background: rgba(16,14,25,.86);
-  color: #e4d9f2;
-  font: 600 10px "Manrope", sans-serif;
-  cursor: pointer;
-}
-.view-toggle:hover { border-color: rgba(226,214,245,.55); background: #201a2c; }
-.view-toggle span { color: #c7b4e2; font-size: 14px; }
 .explorer-badge {
   display: flex;
   align-items: center;
@@ -185,18 +167,37 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
   font-size: 10px;
 }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #91d4bd; box-shadow: 0 0 9px #91d4bd; }
-.minimap-card, .coordinate-card, .time-card {
+.coordinate-card, .time-card, .audio-controls {
   position: absolute;
   border: 1px solid rgba(226,214,245,.14);
   background: rgba(13,11,22,.78);
   box-shadow: 0 12px 44px rgba(0,0,0,.22);
   backdrop-filter: blur(12px);
 }
-.minimap-card { top: 28px; right: 28px; width: 230px; padding: 13px 14px 10px; pointer-events: none; }
-.minimap-heading { display: flex; justify-content: space-between; align-items: baseline; color: #e4dfea; font-size: 11px; }
-.minimap-heading span:last-child { color: #928b9d; font: 9px "DM Mono", monospace; }
-#solar-minimap { display: block; width: 100%; height: 156px; margin-top: 5px; }
-.minimap-footer { margin-top: 2px; color: #888193; font-size: 9px; line-height: 1.7; }
+.audio-controls {
+  position: absolute;
+  z-index: 4;
+  top: 28px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 9px;
+  color: #c9c3d2;
+  font-size: 9px;
+}
+.audio-controls button {
+  padding: 5px 7px;
+  border: 1px solid rgba(226,214,245,.18);
+  background: rgba(255,255,255,.035);
+  color: #e4d9f2;
+  font: 9px "Manrope", "Malgun Gothic", sans-serif;
+  cursor: pointer;
+}
+.audio-controls button:hover { border-color: rgba(226,214,245,.5); }
+.audio-controls input[type="range"] { width: 82px; min-height: auto; accent-color: #c6b1e3; }
+.audio-controls small { max-width: 120px; color: #cba3a3; font-size: 8px; }
 .scene-hint {
   position: absolute;
   top: 55%;
@@ -249,30 +250,6 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
   cursor: pointer;
 }
 .planet-info-close:hover { background: rgba(255,255,255,.08); }
-.galaxy-info {
-  position: absolute;
-  top: 188px;
-  left: 36px;
-  z-index: 4;
-  display: none;
-  gap: 8px;
-  width: min(390px, calc(100vw - 40px));
-  padding: 14px 16px;
-  border: 1px solid rgba(226,214,245,.16);
-  background: rgba(13,11,22,.84);
-  box-shadow: 0 12px 44px rgba(0,0,0,.22);
-  backdrop-filter: blur(12px);
-  color: #d6d0df;
-  font: 10px "DM Mono", "Malgun Gothic", sans-serif;
-  line-height: 1.6;
-}
-.galaxy-info strong { color: #f5f0fb; font: 600 13px "Manrope", "Malgun Gothic", sans-serif; }
-.galaxy-info small { color: #a6a0af; font-size: 9px; }
-.galaxy-mode .scene-hint,
-.galaxy-mode .coordinate-card,
-.galaxy-mode .time-card,
-.galaxy-mode .planet-tooltip { display: none !important; }
-.galaxy-mode .galaxy-info { display: grid; }
 .planet-selected .scene-hint { display: none; }
 
 #planet-globe {
@@ -283,10 +260,6 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
   height: 100%;
   pointer-events: none;
 }
-.galaxy-mode #planet-globe { display: none; }
-.minimap-card { pointer-events: auto; }
-#solar-minimap { cursor: pointer; }
-.minimap-footer { pointer-events: none; }
 .time-card { z-index: 3; }
 .time-card select,
 .earth-time-controls select,
@@ -303,6 +276,31 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
 .earth-time-controls input::placeholder { color: #888193; }
 .earth-time-controls input:focus,
 .earth-time-controls select:focus { border-color: #4d9fff; outline: 1px solid rgba(77,159,255,.35); }
+#country-search-results {
+  display: grid;
+  max-height: 190px;
+  overflow-y: auto;
+  border: 1px solid rgba(226,214,245,.16);
+  background: #14111f;
+  overscroll-behavior: contain;
+}
+#country-search-results button {
+  min-height: 30px;
+  padding: 6px 9px;
+  border: 0;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  background: transparent;
+  color: #e8e3ef;
+  font: 10px "Manrope", "Malgun Gothic", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+#country-search-results button:hover,
+#country-search-results button:focus-visible { outline: none; background: rgba(77,159,255,.18); }
+#country-search-results button[aria-selected="true"] {
+  background: rgba(77,159,255,.15);
+  color: #c7e0ff;
+}
 #country-search-status,
 .country-outline-note { color: #9e98a9; font-size: 8px; line-height: 1.4; }
 .country-outline-note { color: #9ec7ff; }
@@ -427,14 +425,11 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
   text-align: center;
   pointer-events: none;
 }
-.galaxy-mode .scene-asset-status { display: none; }
-
 @media (max-width: 700px) {
   .scene-header { top: 18px; left: 18px; }
   .scene-caption { max-width: 190px; line-height: 1.5; }
   .scene-controls-hint { max-width: 190px; font-size: 8px; line-height: 1.5; }
   .explorer-badge { display: none; }
-  .view-toggle { top: 124px; left: 18px; }
   .planet-tooltip {
     top: auto;
     right: 12px;
@@ -444,20 +439,17 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
     max-height: 34vh;
     padding: 12px;
   }
-  .minimap-card { top: 12px; right: 10px; bottom: auto; width: 150px; padding: 9px; }
-  #solar-minimap { height: 106px; }
-  .minimap-heading { font-size: 9px; }
-  .minimap-heading span:last-child { font-size: 8px; }
-  .minimap-footer { font-size: 8px; }
+  .audio-controls { top: 12px; right: 10px; gap: 5px; min-height: 32px; padding: 5px; }
+  .audio-controls input[type="range"] { width: 58px; }
   .scene-hint { top: auto; bottom: 102px; left: 14px; transform: none; font-size: 9px; }
   .coordinate-card { bottom: 14px; left: 12px; min-width: 0; padding: 10px; gap: 5px; }
   .coordinate-card strong { font-size: 9px; }
   .coordinate-label, .coordinate-note { font-size: 8px; }
   .time-card { right: 12px; bottom: 14px; min-width: 0; gap: 6px; padding: 9px; }
   .time-label, #simulation-date { font-size: 8px; }
-  .galaxy-info { top: 170px; left: 18px; }
   .scene-asset-status { bottom: 86px; font-size: 8px; }
   .country-clocks { max-height: 140px; }
+  #country-search-results { max-height: 120px; }
 }
 @media (max-width: 430px) {
   .scene-header { max-width: calc(100vw - 178px); }

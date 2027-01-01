@@ -474,7 +474,7 @@ field("go-now").onclick = () => {
   for (const id of ["go-year", "go-month", "go-day"]) field(id).value = "";
 };
 const layout = document.createElement("style");
-layout.textContent = "@media (max-width:700px){#size-range{width:100%}}@media (min-width:701px){.planet-tooltip{top:200px;max-height:calc(100vh - 430px)}}";
+layout.textContent = "@media (max-width:700px){#size-range{width:100%}}@media (min-width:701px){.planet-tooltip{top:200px;max-height:calc(100vh - 230px)}}";
 document.head.append(layout);
 
 

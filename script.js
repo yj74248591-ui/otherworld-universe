@@ -3,8 +3,6 @@ const starContext = starCanvas.getContext("2d");
 const sceneCanvas = document.getElementById("solar-scene");
 const sceneContext = sceneCanvas.getContext("2d");
 const globeCanvas = document.getElementById("planet-globe");
-const minimapCanvas = document.getElementById("solar-minimap");
-const minimapContext = minimapCanvas.getContext("2d");
 const landing = document.getElementById("landing");
 const termsPanel = document.getElementById("terms-panel");
 const nicknamePanel = document.getElementById("nickname-panel");
@@ -13,22 +11,20 @@ const termsCheck = document.getElementById("terms-check");
 const termsNext = document.getElementById("terms-next");
 const nicknameInput = document.getElementById("nickname");
 const tooltip = document.getElementById("planet-tooltip");
-const viewToggle = document.getElementById("view-toggle");
 const rateSelect = document.getElementById("time-rate");
-const countrySelect = document.getElementById("timezone-country");
 const countrySearch = document.getElementById("country-search");
-const countrySearchOptions = document.getElementById("country-search-options");
+const countrySearchResults = document.getElementById("country-search-results");
 const countrySearchStatus = document.getElementById("country-search-status");
 const countryClocks = document.getElementById("country-clocks");
 const earthTimeControls = document.getElementById("earth-time-controls");
 const earthDataStatus = document.getElementById("earth-data-status");
+const audioVolume = document.getElementById("audio-volume");
+const audioMute = document.getElementById("audio-mute");
+const audioStatus = document.getElementById("audio-status");
 const photo = document.getElementById("planet-photo");
 const photoStatus = document.getElementById("planet-photo-status");
 const photoCredit = document.getElementById("planet-photo-credit");
 const sceneAssetStatus = document.getElementById("scene-asset-status");
-
-const GALACTIC_ORBIT_SECONDS = 60;
-const GALACTIC_ORBIT_YEARS = 230000000;
 
 const DAY_MS = 86400000;
 const J2000 = Date.UTC(2000, 0, 1, 12);
@@ -52,19 +48,38 @@ let entered = false;
 let simulationTime = Date.now();
 let simulationRate = 1;
 let lastFrameTime = null;
-let camera = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
+const CAMERA_PITCH_LIMIT = 1.35;
+const CAMERA_DISTANCE_LIMITS = [0.00005, 1e6];
+const CAMERA_WORLD_LIMIT = 1e6;
+let cameraCurrent = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
+let cameraGoal = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
+const camera = new Proxy(cameraCurrent, {
+  set(target, property, value) {
+    if (property === "target") {
+      cameraGoal.target = clampCameraPoint(value);
+    } else if (property === "focusOffset") {
+      cameraGoal.focusOffset = value ? clampCameraPoint(value) : null;
+    } else if (property === "pitch") {
+      cameraGoal.pitch = Math.max(-CAMERA_PITCH_LIMIT, Math.min(CAMERA_PITCH_LIMIT, Number(value) || 0));
+    } else if (property === "distance") {
+      cameraGoal.distance = Math.max(CAMERA_DISTANCE_LIMITS[0], Math.min(CAMERA_DISTANCE_LIMITS[1], Number(value) || CAMERA_DISTANCE_LIMITS[0]));
+    } else {
+      target[property] = value;
+    }
+    return true;
+  }
+});
 let drag = null;
 let pointerPosition = null;
 let projectedPlanets = [];
 let selectedPlanet = null;
-let galaxyMode = false;
-let galaxyStartedAt = 0;
-let galaxyStars = [];
 let renderer = null;
 let selectedSurface = null;
 let selectedPhotoKey = null;
 let timezoneData = [];
 let countryOptions = [];
+let filteredCountries = [];
+let selectedCountryCode = "KR";
 let countryGeoJson = null;
 let clockInterval = null;
 let textureStatuses = new Map();
@@ -74,6 +89,91 @@ let countryDataFailed = false;
 let activeProjectionFrame = null;
 const movementKeys = new Set();
 const MOVEMENT_KEY_CODES = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+let audioContext = null;
+let audioMaster = null;
+let audioMuted = false;
+
+try {
+  const savedVolume = localStorage.getItem("otherworldAudioVolume");
+  if (savedVolume !== null && Number.isFinite(Number(savedVolume)) && Number(savedVolume) >= 0 && Number(savedVolume) <= 100) {
+    audioVolume.value = savedVolume;
+  }
+  audioMuted = localStorage.getItem("otherworldAudioMuted") === "true";
+} catch (error) {
+  console.warn("음악 설정을 불러오지 못했습니다.", error);
+}
+
+function persistAudioSettings() {
+  try {
+    localStorage.setItem("otherworldAudioVolume", audioVolume.value);
+    localStorage.setItem("otherworldAudioMuted", String(audioMuted));
+  } catch (error) {
+    console.warn("음악 설정을 저장하지 못했습니다.", error);
+  }
+}
+
+function updateAudioLevel() {
+  if (audioMaster && audioContext) {
+    audioMaster.gain.setTargetAtTime(
+      audioMuted ? 0 : Number(audioVolume.value) / 100 * 0.96,
+      audioContext.currentTime,
+      0.45
+    );
+  }
+  audioMute.textContent = audioMuted ? "음악 켜기" : "음악 끄기";
+  audioMute.setAttribute("aria-pressed", String(audioMuted));
+}
+
+function startAmbientAudio() {
+  if (audioMuted || Number(audioVolume.value) === 0) return;
+  try {
+    if (!audioContext) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        audioStatus.textContent = "이 브라우저는 Web Audio를 지원하지 않습니다.";
+        return;
+      }
+      audioContext = new AudioContextConstructor();
+      const filter = audioContext.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 420;
+      audioMaster = audioContext.createGain();
+      audioMaster.gain.value = 0;
+      filter.connect(audioMaster);
+      audioMaster.connect(audioContext.destination);
+      for (const [frequency, level] of [[55, 0.11], [82.41, 0.065], [110.2, 0.035]]) {
+        const oscillator = audioContext.createOscillator();
+        const voice = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        voice.gain.value = level;
+        oscillator.connect(voice);
+        voice.connect(filter);
+        oscillator.start();
+      }
+      const drift = audioContext.createOscillator();
+      const driftDepth = audioContext.createGain();
+      drift.frequency.value = 0.035;
+      driftDepth.gain.value = 115;
+      drift.connect(driftDepth);
+      driftDepth.connect(filter.frequency);
+      drift.start();
+    }
+    audioContext.resume().then(() => {
+      updateAudioLevel();
+      audioStatus.textContent = "";
+    }).catch((error) => {
+      audioStatus.textContent = "음악을 재생하지 못했습니다. 음악 켜기를 눌러 다시 시도해 주세요.";
+      console.error("우주 배경 음악을 시작하지 못했습니다.", error);
+    });
+  } catch (error) {
+    audioStatus.textContent = "음악을 시작하지 못했습니다. 브라우저 오디오 설정을 확인해 주세요.";
+    console.error("우주 배경 음악을 준비하지 못했습니다.", error);
+  }
+}
+
+audioMute.textContent = audioMuted ? "음악 켜기" : "음악 끄기";
+audioMute.setAttribute("aria-pressed", String(audioMuted));
 
 function setCanvasSize(canvas, context, width, height) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -82,13 +182,18 @@ function setCanvasSize(canvas, context, width, height) {
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+function clampCameraPoint(point) {
+  return [0, 1, 2].map((index) => {
+    const value = Number(point?.[index]);
+    return Number.isFinite(value) ? Math.max(-CAMERA_WORLD_LIMIT, Math.min(CAMERA_WORLD_LIMIT, value)) : 0;
+  });
+}
+
 function resize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
   setCanvasSize(starCanvas, starContext, width, height);
   setCanvasSize(sceneCanvas, sceneContext, width, height);
-  const mapBounds = minimapCanvas.getBoundingClientRect();
-  setCanvasSize(minimapCanvas, minimapContext, mapBounds.width, mapBounds.height);
   if (renderer) renderer.resize();
   stars = Array.from({ length: Math.min(220, Math.floor(width / 7)) }, () => ({
     x: Math.random() * width,
@@ -97,16 +202,6 @@ function resize() {
     a: Math.random() * 0.7 + 0.15,
     s: Math.random() * 0.012 + 0.003
   }));
-  galaxyStars = Array.from({ length: 520 }, (_, index) => {
-    const angle = index * 2.399963229728653;
-    const radius = Math.sqrt((index + 0.5) / 520) * 68;
-    return {
-      x: radius * Math.cos(angle),
-      y: radius * Math.sin(angle) * 0.58,
-      radius: Math.random() * 1.4 + 0.25,
-      alpha: Math.random() * 0.55 + 0.12
-    };
-  });
 }
 
 function drawStars(time) {
@@ -285,40 +380,6 @@ function formatDate(timestamp) {
   return `${yearText} ${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 · ${time} UTC`;
 }
 
-function drawMinimap(jd) {
-  const bounds = minimapCanvas.getBoundingClientRect();
-  const width = bounds.width;
-  const height = bounds.height;
-  if (!width || !height) return;
-  minimapContext.clearRect(0, 0, width, height);
-  const centerX = width / 2;
-  const centerY = height / 2;
-  const scale = Math.min((width - 28) / 68, (height - 24) / 68);
-  for (const planet of planets) {
-    const elements = elementsAt(planet, jd);
-    minimapContext.beginPath();
-    for (let step = 0; step <= 120; step += 1) {
-      const point = orbitalPosition(elements, step / 120 * Math.PI * 2);
-      const x = centerX + point[0] * scale;
-      const y = centerY - point[1] * scale;
-      if (step === 0) minimapContext.moveTo(x, y);
-      else minimapContext.lineTo(x, y);
-    }
-    minimapContext.strokeStyle = `${planet.color}50`;
-    minimapContext.lineWidth = 0.8;
-    minimapContext.stroke();
-    const point = currentPosition(planet, jd);
-    minimapContext.beginPath();
-    minimapContext.arc(centerX + point[0] * scale, centerY - point[1] * scale, 2.3, 0, Math.PI * 2);
-    minimapContext.fillStyle = planet.color;
-    minimapContext.fill();
-  }
-  minimapContext.beginPath();
-  minimapContext.arc(centerX, centerY, 3.2, 0, Math.PI * 2);
-  minimapContext.fillStyle = "#fff0b9";
-  minimapContext.fill();
-}
-
 function setCoordinates() {
   const [x, y, z] = camera.target;
   document.getElementById("view-coordinates").textContent =
@@ -392,8 +453,12 @@ function updateTooltip(planet) {
   }
   earthTimeControls.hidden = planet.key !== "earth";
   if (planet.key === "earth") {
-    if (selectedSurface?.countryCode && countrySelect.querySelector(`option[value="${selectedSurface.countryCode}"]`)) {
-      countrySelect.value = selectedSurface.countryCode;
+    if (selectedSurface?.countryCode
+      && selectedCountryCode !== selectedSurface.countryCode
+      && countryOptions.some(({ code }) => code === selectedSurface.countryCode)) {
+      selectedCountryCode = selectedSurface.countryCode;
+      syncCountrySearch();
+      renderer?.setSelectedCountry(selectedCountryCode);
     }
     updateCountryClocks();
   } else if (clockInterval) {
@@ -405,7 +470,7 @@ function updateTooltip(planet) {
 
 function updateCountryClocks() {
   if (selectedPlanet?.key !== "earth" || !timezoneData.length) return;
-  const countryCode = countrySelect.value;
+  const countryCode = selectedCountryCode;
   if (!countryCode) return;
   if (clockInterval && clockCountryCode === countryCode) return;
   if (clockInterval) window.clearInterval(clockInterval);
@@ -475,29 +540,37 @@ function populateCountries() {
     fallback,
     label: localizedCountryName(code, fallback)
   })).sort((a, b) => a.label.localeCompare(b.label, "ko"));
-  countrySelect.replaceChildren();
-  countrySearchOptions.replaceChildren();
-  for (const country of countryOptions) {
-    const option = document.createElement("option");
-    option.value = country.code;
-    option.textContent = country.label;
-    countrySelect.append(option);
-    for (const label of new Set([country.label, country.fallback])) {
-      const searchOption = document.createElement("option");
-      searchOption.value = label;
-      countrySearchOptions.append(searchOption);
-    }
-  }
-  countrySelect.value = countries.has("KR") ? "KR" : countryOptions[0]?.code || "";
+  selectedCountryCode = countries.has("KR") ? "KR" : countryOptions[0]?.code || "";
   syncCountrySearch();
 }
 
 function syncCountrySearch() {
-  const country = countryOptions.find(({ code }) => code === countrySelect.value);
-  if (country) countrySearch.value = country.label;
-  countrySearchStatus.textContent = country
-    ? `${country.label} 선택됨 · ${countryOptions.length}개 국가 검색 가능`
-    : countryOptions.length ? `${countryOptions.length}개 국가 검색 가능` : "국가 자료를 불러오는 중…";
+  showCountryMatches(countrySearch.value);
+}
+
+function showCountryMatches(query) {
+  const normalizedQuery = query.trim().toLocaleLowerCase("ko").normalize("NFC");
+  filteredCountries = countryOptions.filter(({ code, label, fallback }) =>
+    !normalizedQuery || [label, fallback, code].some((value) => value.toLocaleLowerCase("ko").normalize("NFC").includes(normalizedQuery))
+  );
+  countrySearchResults.replaceChildren();
+  for (const country of filteredCountries) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", String(country.code === selectedCountryCode));
+    option.dataset.countryCode = country.code;
+    option.textContent = country.label;
+    option.addEventListener("click", () => selectCountry(country.code));
+    countrySearchResults.append(option);
+  }
+  countrySearch.setAttribute("aria-expanded", "true");
+  const selectedCountry = countryOptions.find(({ code }) => code === selectedCountryCode);
+  const results = normalizedQuery ? `검색 결과 ${filteredCountries.length}개` : `${filteredCountries.length}개 국가`;
+  countrySearchStatus.textContent = `${selectedCountry ? `${selectedCountry.label} 선택됨 · ` : ""}${results}`;
+  if (!normalizedQuery && selectedCountry) {
+    countrySearchResults.querySelector(`[data-country-code="${selectedCountryCode}"]`)?.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function focusCountry(countryCode) {
@@ -505,16 +578,17 @@ function focusCountry(countryCode) {
   const direction = renderer.countryDirection(countryCode, selectedPlanet, simulationTime);
   if (!direction) return;
   const position = currentPosition(selectedPlanet, julianDay(simulationTime));
-  camera.focusOffset = direction.map((component) => component * selectedPlanet.visualRadius * 1.02);
-  camera.target = position.map((component, index) => component + camera.focusOffset[index]);
+  const focusOffset = direction.map((component) => component * selectedPlanet.visualRadius * 1.02);
+  camera.focusOffset = focusOffset;
+  camera.target = position.map((component, index) => component + focusOffset[index]);
   camera.yaw = Math.atan2(direction[1], direction[0]);
-  camera.pitch = Math.max(-1.52, Math.min(1.52, Math.asin(Math.max(-1, Math.min(1, direction[2])))));
+  camera.pitch = Math.max(-CAMERA_PITCH_LIMIT, Math.min(CAMERA_PITCH_LIMIT, Math.asin(Math.max(-1, Math.min(1, direction[2])))));
   camera.distance = selectedPlanet.visualRadius * 2.6;
 }
 
 function selectCountry(countryCode) {
   if (!countryOptions.some(({ code }) => code === countryCode)) return;
-  countrySelect.value = countryCode;
+  selectedCountryCode = countryCode;
   if (selectedSurface) selectedSurface.countryCode = countryCode;
   syncCountrySearch();
   renderer?.setSelectedCountry(countryCode);
@@ -529,7 +603,7 @@ function updateEarthDataStatus() {
   } else if (timezoneDataFailed) {
     earthDataStatus.textContent = "IANA 시간대 자료를 불러오지 못했습니다. 국가별 시계를 표시할 수 없습니다.";
   } else if (countryDataFailed) {
-    earthDataStatus.textContent = "국가 경계 자료를 불러오지 못했습니다. 아래 국가 선택은 사용할 수 있지만 지구 클릭으로 국가는 찾지 못합니다.";
+    earthDataStatus.textContent = "국가 경계 자료를 불러오지 못했습니다. 국가 이름 검색은 사용할 수 있지만 지구 클릭으로 국가는 찾지 못합니다.";
   } else if (timezoneData.length && countryGeoJson) {
     earthDataStatus.textContent = "국가 경계: Natural Earth · 시간대/서머타임: IANA tzdb · 시계는 실제 현재 시각";
   } else {
@@ -561,8 +635,8 @@ async function loadEarthData() {
       countryGeoJson = boundaryResult.value;
       try {
         renderer?.setCountryBoundaries(countryGeoJson);
-        renderer?.setSelectedCountry(countrySelect.value);
-        focusCountry(countrySelect.value);
+        renderer?.setSelectedCountry(selectedCountryCode);
+        focusCountry(selectedCountryCode);
       } catch (error) {
         countryGeoJson = null;
         countryDataFailed = true;
@@ -641,16 +715,18 @@ function choosePlanet(planet) {
       -Math.sin(camera.yaw) * Math.sin(camera.pitch),
       Math.cos(camera.pitch)
     ];
-    camera.focusOffset = right.map((value, index) =>
+    const focusOffset = right.map((value, index) =>
       value * planetRadius * 0.45
         - cameraUp[index] * planetRadius * (window.innerWidth <= 700 ? 1 : 0)
     );
-    camera.target = position.map((value, index) => value + camera.focusOffset[index]);
+    camera.focusOffset = focusOffset;
+    camera.target = position.map((value, index) => value + focusOffset[index]);
     camera.distance = planetRadius * 6.5;
     if (planet.key === "earth" && timezoneData.length) {
-      countrySelect.value = countryOptions.some(({ code }) => code === "KR") ? "KR" : countrySelect.value;
-      renderer?.setSelectedCountry(countrySelect.value);
-      focusCountry(countrySelect.value);
+      selectedCountryCode = countryOptions.some(({ code }) => code === "KR") ? "KR" : selectedCountryCode;
+      syncCountrySearch();
+      renderer?.setSelectedCountry(selectedCountryCode);
+      focusCountry(selectedCountryCode);
     } else {
       renderer?.setSelectedCountry(null);
     }
@@ -720,137 +796,20 @@ function drawScene() {
     }
   }
   updateTooltip(selectedPlanet);
-  drawMinimap(jd);
   setCoordinates();
   document.getElementById("simulation-date").textContent = formatDate(simulationTime);
 }
 
-function drawGalaxyScene(time) {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  sceneContext.clearRect(0, 0, width, height);
-
-  const centerX = width / 2;
-  const centerY = height / 2;
-  const orbitRadius = Math.min(width, height) * 0.32;
-  const verticalScale = 0.58;
-  const scale = orbitRadius / 26.6;
-  const angle = ((time - galaxyStartedAt) / 1000 / GALACTIC_ORBIT_SECONDS) * Math.PI * 2;
-  const galaxyX = centerX - Math.cos(angle) * orbitRadius;
-  const galaxyY = centerY - Math.sin(angle) * orbitRadius * verticalScale;
-
-  const halo = sceneContext.createRadialGradient(galaxyX, galaxyY, 0, galaxyX, galaxyY, scale * 68);
-  halo.addColorStop(0, "rgba(255,220,175,.34)");
-  halo.addColorStop(0.12, "rgba(221,174,255,.2)");
-  halo.addColorStop(0.42, "rgba(102,122,218,.09)");
-  halo.addColorStop(1, "rgba(48,62,120,0)");
-  sceneContext.fillStyle = halo;
-  sceneContext.fillRect(0, 0, width, height);
-
-  sceneContext.save();
-  sceneContext.globalCompositeOperation = "screen";
-  for (let arm = 0; arm < 4; arm += 1) {
-    sceneContext.beginPath();
-    for (let step = 0; step <= 140; step += 1) {
-      const radius = 2 + step / 140 * 65;
-      const spiralAngle = arm * Math.PI / 2 + radius * 0.105;
-      const x = galaxyX + Math.cos(spiralAngle) * radius * scale;
-      const y = galaxyY + Math.sin(spiralAngle) * radius * scale * verticalScale;
-      if (step === 0) sceneContext.moveTo(x, y);
-      else sceneContext.lineTo(x, y);
-    }
-    sceneContext.strokeStyle = arm % 2 ? "rgba(130,162,255,.12)" : "rgba(228,175,255,.14)";
-    sceneContext.lineWidth = scale * 2.1;
-    sceneContext.lineCap = "round";
-    sceneContext.stroke();
-    sceneContext.strokeStyle = "rgba(224,219,255,.18)";
-    sceneContext.lineWidth = Math.max(1, scale * 0.34);
-    sceneContext.stroke();
-  }
-  sceneContext.restore();
-
-  sceneContext.save();
-  sceneContext.setLineDash([4, 8]);
-  sceneContext.beginPath();
-  sceneContext.ellipse(galaxyX, galaxyY, orbitRadius, orbitRadius * verticalScale, 0, 0, Math.PI * 2);
-  sceneContext.strokeStyle = "rgba(255,216,158,.42)";
-  sceneContext.lineWidth = 1.5;
-  sceneContext.stroke();
-  sceneContext.restore();
-
-  for (const star of galaxyStars) {
-    const x = galaxyX + star.x * scale;
-    const y = galaxyY + star.y * scale;
-    if (x < -3 || x > width + 3 || y < -3 || y > height + 3) continue;
-    sceneContext.beginPath();
-    sceneContext.arc(x, y, star.radius, 0, Math.PI * 2);
-    sceneContext.fillStyle = `rgba(228,225,255,${star.alpha})`;
-    sceneContext.fill();
-  }
-
-  const core = sceneContext.createRadialGradient(galaxyX, galaxyY, 1, galaxyX, galaxyY, scale * 11);
-  core.addColorStop(0, "rgba(255,244,215,.92)");
-  core.addColorStop(0.12, "rgba(255,211,174,.48)");
-  core.addColorStop(1, "rgba(255,189,147,0)");
-  sceneContext.fillStyle = core;
-  sceneContext.beginPath();
-  sceneContext.arc(galaxyX, galaxyY, scale * 11, 0, Math.PI * 2);
-  sceneContext.fill();
-  sceneContext.beginPath();
-  sceneContext.arc(galaxyX, galaxyY, Math.max(3, scale * 0.8), 0, Math.PI * 2);
-  sceneContext.fillStyle = "#fff2d8";
-  sceneContext.fill();
-
-  const sunGlow = sceneContext.createRadialGradient(centerX, centerY, 1, centerX, centerY, 28);
-  sunGlow.addColorStop(0, "rgba(255,241,192,.95)");
-  sunGlow.addColorStop(0.2, "rgba(255,187,100,.42)");
-  sunGlow.addColorStop(1, "rgba(255,164,83,0)");
-  sceneContext.fillStyle = sunGlow;
-  sceneContext.beginPath();
-  sceneContext.arc(centerX, centerY, 28, 0, Math.PI * 2);
-  sceneContext.fill();
-  sceneContext.beginPath();
-  sceneContext.arc(centerX, centerY, 5.5, 0, Math.PI * 2);
-  sceneContext.fillStyle = "#fff1bc";
-  sceneContext.shadowColor = "#ffb650";
-  sceneContext.shadowBlur = 18;
-  sceneContext.fill();
-  sceneContext.shadowBlur = 0;
-
-  sceneContext.font = '600 12px system-ui, "Malgun Gothic", sans-serif';
-  sceneContext.fillStyle = "#fff2d8";
-  sceneContext.fillText("은하 중심", galaxyX + 12, galaxyY - 12);
-  sceneContext.fillStyle = "#fff1bc";
-  sceneContext.fillText("태양", centerX + 12, centerY - 10);
-}
-
-function setGalaxyMode(enabled) {
-  galaxyMode = enabled;
-  galaxyStartedAt = performance.now();
-  universeScreen.classList.toggle("galaxy-mode", enabled);
-  document.getElementById("scene-eyebrow").textContent = enabled
-    ? "은하수 탐사 · 태양의 은하 공전"
-    : "태양계 탐사 · 태양 중심 좌표";
-  document.getElementById("scene-title").textContent = enabled ? "우리 은하" : "태양계 지도";
-  document.getElementById("scene-caption").textContent = enabled
-    ? `은하 중심을 도는 태양 · 시각화 속도 ${GALACTIC_ORBIT_SECONDS}초/1회전 · 은하 형태는 개념도`
-    : "기원전 3000~기원후 3000년 NASA/JPL 근사 요소 · 행성끼리 크기 비율은 실제 (궤도 대비 확대)";
-  document.getElementById("galaxy-period").textContent =
-    `실제 공전 주기 약 ${GALACTIC_ORBIT_YEARS.toLocaleString("ko-KR")}년`;
-  viewToggle.innerHTML = enabled
-    ? '태양계로 돌아가기 <span aria-hidden="true">↙</span>'
-    : '태양 공전 보기 <span aria-hidden="true">↗</span>';
-}
-
 function animate(time) {
   drawStars(time);
-  const elapsed = lastFrameTime === null ? 0 : Math.min(250, time - lastFrameTime);
+  const elapsed = lastFrameTime === null ? 0 : Math.min(100, time - lastFrameTime);
   lastFrameTime = time;
   if (entered) {
     simulationTime = Math.min(MAX_SIMULATION_TIME, simulationTime + elapsed * simulationRate);
-    if (!galaxyMode) updateCameraMovement(elapsed / 1000);
-    if (galaxyMode) drawGalaxyScene(time);
-    else drawScene();
+    const seconds = elapsed / 1000;
+    updateCameraMovement(seconds);
+    updateCameraPose(seconds);
+    drawScene();
   }
   requestAnimationFrame(animate);
 }
@@ -864,15 +823,15 @@ function enterUniverse(nickname) {
   universeScreen.hidden = false;
   entered = true;
   document.body.classList.add("in-universe");
+  startAmbientAudio();
   resize();
 }
 
 function updateCameraMovement(seconds) {
-  if (!movementKeys.size || seconds <= 0) return;
+  if (seconds <= 0) return;
   if (document.activeElement instanceof HTMLElement
     && document.activeElement.matches("input, select, textarea, button, [contenteditable='true']")) {
     movementKeys.clear();
-    return;
   }
   const right = [-Math.sin(camera.yaw), Math.cos(camera.yaw), 0];
   const forward = [-Math.cos(camera.yaw), -Math.sin(camera.yaw), 0];
@@ -885,10 +844,35 @@ function updateCameraMovement(seconds) {
   }
   const length = Math.hypot(...direction);
   if (!length) return;
-  const offset = selectedPlanet && camera.focusOffset ? camera.focusOffset : camera.target;
-  const distance = camera.distance * 0.8 * seconds / length;
+  const speed = Math.max(0.005, Math.min(0.7, camera.distance * 0.055));
+  if (selectedPlanet && cameraGoal.focusOffset) {
+    cameraGoal.focusOffset = clampCameraPoint(cameraGoal.focusOffset.map((value, index) =>
+      value + direction[index] / length * speed * seconds
+    ));
+  } else {
+    cameraGoal.target = clampCameraPoint(cameraGoal.target.map((value, index) =>
+      value + direction[index] / length * speed * seconds
+    ));
+  }
+}
+
+function updateCameraPose(seconds) {
+  if (seconds <= 0) return;
+  const blend = 1 - Math.exp(-seconds / 0.05);
+  const yawDifference = ((cameraGoal.yaw - cameraCurrent.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  cameraCurrent.yaw += yawDifference * blend;
+  cameraCurrent.pitch += (cameraGoal.pitch - cameraCurrent.pitch) * blend;
+  cameraCurrent.distance += (cameraGoal.distance - cameraCurrent.distance) * blend;
   for (let index = 0; index < 3; index += 1) {
-    offset[index] += direction[index] / length * distance;
+    cameraCurrent.target[index] += (cameraGoal.target[index] - cameraCurrent.target[index]) * blend;
+  }
+  if (cameraGoal.focusOffset) {
+    if (!cameraCurrent.focusOffset) cameraCurrent.focusOffset = [0, 0, 0];
+    for (let index = 0; index < 3; index += 1) {
+      cameraCurrent.focusOffset[index] += (cameraGoal.focusOffset[index] - cameraCurrent.focusOffset[index]) * blend;
+    }
+  } else {
+    cameraCurrent.focusOffset = null;
   }
 }
 
@@ -914,11 +898,41 @@ function panCamera(deltaX, deltaY) {
   const forward = normalizeVector(camera.target.map((value, index) => value - eye[index]));
   const right = normalizeVector(crossVector(forward, [0, 0, 1]));
   const up = crossVector(right, forward);
-  const unitsPerPixel = camera.distance * 2 * Math.tan(24 * Math.PI / 180) / window.innerHeight;
-  const offset = selectedPlanet && camera.focusOffset ? camera.focusOffset : camera.target;
+  const unitsPerPixel = camera.distance * 2 * Math.tan(24 * Math.PI / 180) / window.innerHeight * 0.25;
+  deltaX = Math.max(-60, Math.min(60, deltaX));
+  deltaY = Math.max(-60, Math.min(60, deltaY));
+  const offset = selectedPlanet && cameraGoal.focusOffset ? cameraGoal.focusOffset : cameraGoal.target;
+  const next = offset.slice();
   for (let axis = 0; axis < 3; axis += 1) {
-    offset[axis] += (-deltaX * right[axis] + deltaY * up[axis]) * unitsPerPixel;
+    next[axis] += (-deltaX * right[axis] + deltaY * up[axis]) * unitsPerPixel;
   }
+  if (selectedPlanet && cameraGoal.focusOffset) {
+    cameraGoal.focusOffset = clampCameraPoint(next);
+  } else {
+    cameraGoal.target = clampCameraPoint(next);
+  }
+}
+
+function zoomCameraAt(event, factor) {
+  const previousDistance = cameraGoal.distance;
+  const nextDistance = Math.max(CAMERA_DISTANCE_LIMITS[0], Math.min(CAMERA_DISTANCE_LIMITS[1], previousDistance * factor));
+  const zoomRatio = nextDistance / previousDistance;
+  const right = [-Math.sin(camera.yaw), Math.cos(camera.yaw), 0];
+  const up = [
+    -Math.cos(camera.yaw) * Math.sin(camera.pitch),
+    -Math.sin(camera.yaw) * Math.sin(camera.pitch),
+    Math.cos(camera.pitch)
+  ];
+  const unitsPerPixel = camera.distance * 2 * Math.tan(24 * Math.PI / 180) / window.innerHeight;
+  const screenX = event.clientX - window.innerWidth / 2;
+  const screenY = window.innerHeight / 2 - event.clientY;
+  const offset = selectedPlanet && cameraGoal.focusOffset ? cameraGoal.focusOffset : cameraGoal.target;
+  const nextOffset = offset.map((value, index) =>
+    value + (right[index] * screenX + up[index] * screenY) * unitsPerPixel * (1 - zoomRatio)
+  );
+  if (selectedPlanet && cameraGoal.focusOffset) cameraGoal.focusOffset = clampCameraPoint(nextOffset);
+  else cameraGoal.target = clampCameraPoint(nextOffset);
+  cameraGoal.distance = nextDistance;
 }
 
 function updateTextureStatus(key, loaded) {
@@ -963,54 +977,52 @@ document.getElementById("nickname-form").addEventListener("submit", (event) => {
   }
   enterUniverse(nickname);
 });
-viewToggle.addEventListener("click", () => {
-  setGalaxyMode(!galaxyMode);
-});
 document.getElementById("planet-info-close").addEventListener("click", () => {
+  const retainedTarget = camera.target.slice();
+  const retainedYaw = camera.yaw;
+  const retainedPitch = camera.pitch;
+  const retainedDistance = camera.distance;
   selectedPlanet = null;
   selectedSurface = null;
   renderer?.setSelectedCountry(null);
   camera.focusOffset = null;
-  camera.target = [0, 0, 0];
-  camera.distance = 72;
+  camera.target = retainedTarget;
+  camera.yaw = retainedYaw;
+  camera.pitch = retainedPitch;
+  camera.distance = retainedDistance;
   updateTooltip(null);
 });
 rateSelect.addEventListener("change", () => {
   simulationRate = Number(rateSelect.value);
 });
-countrySelect.addEventListener("change", () => {
-  selectCountry(countrySelect.value);
-});
 countrySearch.addEventListener("input", () => {
-  const query = countrySearch.value.trim().toLocaleLowerCase();
-  if (!query) {
-    countrySearchStatus.textContent = `${countryOptions.length}개 국가 검색 가능`;
-    return;
-  }
-  const matches = countryOptions.filter(({ code, label, fallback }) =>
-    [code, label, fallback].some((value) => value.toLocaleLowerCase().includes(query))
-  );
-  const exact = matches.find(({ code, label, fallback }) =>
-    [code, label, fallback].some((value) => value.toLocaleLowerCase() === query)
-  );
-  if (exact) {
-    selectCountry(exact.code);
-    return;
-  }
-  if (query.length > 1 && matches.length === 1) {
-    selectCountry(matches[0].code);
-    return;
-  }
-  countrySearchStatus.textContent = matches.length
-    ? `검색 결과 ${matches.length}개 · 목록에서 국가를 선택하세요`
-    : "검색 결과가 없습니다.";
+  showCountryMatches(countrySearch.value);
 });
-countrySearch.addEventListener("change", () => {
-  const query = countrySearch.value.trim().toLocaleLowerCase();
-  const match = countryOptions.find(({ code, label, fallback }) =>
-    [code, label, fallback].some((value) => value.toLocaleLowerCase() === query)
-  );
-  if (match) selectCountry(match.code);
+countrySearch.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" && filteredCountries.length) {
+    event.preventDefault();
+    countrySearchResults.querySelector("button")?.focus();
+  } else if (event.key === "Escape") {
+    syncCountrySearch();
+  } else if (event.key === "Enter" && countrySearch.value.trim() && filteredCountries.length) {
+    event.preventDefault();
+    const query = countrySearch.value.trim().toLocaleLowerCase("ko").normalize("NFC");
+    const match = filteredCountries.find(({ label, fallback, code }) =>
+      [label, fallback, code].some((value) => value.toLocaleLowerCase("ko").normalize("NFC") === query)
+    ) || filteredCountries[0];
+    selectCountry(match.code);
+  }
+});
+audioVolume.addEventListener("input", () => {
+  persistAudioSettings();
+  if (!audioMuted && Number(audioVolume.value) > 0) startAmbientAudio();
+  updateAudioLevel();
+});
+audioMute.addEventListener("click", () => {
+  audioMuted = !audioMuted;
+  persistAudioSettings();
+  if (!audioMuted) startAmbientAudio();
+  updateAudioLevel();
 });
 sceneCanvas.addEventListener("contextmenu", (event) => event.preventDefault());
 sceneCanvas.addEventListener("pointerdown", (event) => {
@@ -1029,8 +1041,8 @@ sceneCanvas.addEventListener("pointermove", (event) => {
   if (drag.button === 2) {
     panCamera(deltaX, deltaY);
   } else {
-    camera.yaw += deltaX * 0.006;
-    camera.pitch = Math.max(-1.52, Math.min(1.52, camera.pitch + deltaY * 0.006));
+    cameraGoal.yaw += deltaX * 0.0014;
+    cameraGoal.pitch = Math.max(-CAMERA_PITCH_LIMIT, Math.min(CAMERA_PITCH_LIMIT, cameraGoal.pitch + deltaY * 0.0014));
   }
   drag.x = event.clientX;
   drag.y = event.clientY;
@@ -1064,12 +1076,14 @@ sceneCanvas.addEventListener("pointerleave", () => {
 });
 sceneCanvas.addEventListener("wheel", (event) => {
   event.preventDefault();
-  const factor = Math.exp(Math.max(-50, Math.min(50, event.deltaY * 0.001)));
-  camera.distance = Math.max(1e-12, Math.min(1e6, camera.distance * factor));
+  const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight : 1;
+  const delta = Math.max(-220, Math.min(220, event.deltaY * multiplier));
+  zoomCameraAt(event, Math.exp(delta * 0.0005));
 }, { passive: false });
 
 window.addEventListener("keydown", (event) => {
-  if (!entered || galaxyMode || !MOVEMENT_KEY_CODES.has(event.code)) return;
+  if (!entered || !MOVEMENT_KEY_CODES.has(event.code)) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target instanceof Element && event.target.closest("input, select, textarea, button, [contenteditable='true']")) return;
   event.preventDefault();
@@ -1079,18 +1093,3 @@ window.addEventListener("keyup", (event) => {
   if (MOVEMENT_KEY_CODES.has(event.code)) movementKeys.delete(event.code);
 });
 window.addEventListener("blur", () => movementKeys.clear());
-
-minimapCanvas.addEventListener("click", (event) => {
-  const bounds = minimapCanvas.getBoundingClientRect();
-  const jd = julianDay(simulationTime);
-  const width = bounds.width;
-  const height = bounds.height;
-  const scale = Math.min((width - 28) / 68, (height - 24) / 68);
-  const x = event.clientX - bounds.left - width / 2;
-  const y = height / 2 - (event.clientY - bounds.top);
-  const nearest = planets.map((planet) => {
-    const position = currentPosition(planet, jd);
-    return { planet, distance: Math.hypot(x - position[0] * scale, y - position[1] * scale) };
-  }).sort((a, b) => a.distance - b.distance)[0];
-  if (nearest && nearest.distance <= 10) choosePlanet(nearest.planet);
-});

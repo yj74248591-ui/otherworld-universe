@@ -54,6 +54,7 @@ const CAMERA_DISTANCE_LIMITS = [0.00005, 1e6];
 const CAMERA_WORLD_LIMIT = 1e6;
 const WASD_MIN_SPEED_AU_PER_SECOND = 3;
 const WASD_MAX_SPEED_AU_PER_SECOND = 20;
+const WASD_SPEED_DISTANCE_LIMITS = [2, 500];
 let cameraCurrent = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 let cameraGoal = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 const camera = new Proxy(cameraCurrent, {
@@ -806,8 +807,8 @@ function updateCameraMovement(seconds) {
   const length = Math.hypot(...direction);
   if (!length) return;
   const zoomProgress = Math.max(0, Math.min(1,
-    Math.log(camera.distance / CAMERA_DISTANCE_LIMITS[0])
-      / Math.log(CAMERA_DISTANCE_LIMITS[1] / CAMERA_DISTANCE_LIMITS[0])
+    Math.log(Math.max(cameraGoal.distance, WASD_SPEED_DISTANCE_LIMITS[0]) / WASD_SPEED_DISTANCE_LIMITS[0])
+      / Math.log(WASD_SPEED_DISTANCE_LIMITS[1] / WASD_SPEED_DISTANCE_LIMITS[0])
   ));
   const speed = WASD_MIN_SPEED_AU_PER_SECOND
     + (WASD_MAX_SPEED_AU_PER_SECOND - WASD_MIN_SPEED_AU_PER_SECOND) * zoomProgress;

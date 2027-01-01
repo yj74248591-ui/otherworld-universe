@@ -206,7 +206,10 @@ const nameAt = (e) => nameBoxes.find((b) => e.clientX >= b.x && e.clientX <= b.x
 const planetScene = drawScene;
 drawScene = function () {
   const jd = julianDay(simulationTime);
-  if (focusName && !selectedPlanet) camera.target = bodyPoint(focusName, jd);
+  if (focusName && !selectedPlanet) {
+    const position = bodyPoint(focusName, jd);
+    camera.target = position.map((value, index) => value + (camera.focusOffset?.[index] || 0));
+  }
   planetScene();
   const ctx = sceneContext;
   ctx.lineWidth = 1;
@@ -325,6 +328,11 @@ function bodySources(name) {
 }
 
 function closeBody() {
+  if (focusName && cameraGoal.focusOffset) {
+    const position = bodyPoint(focusName, julianDay(simulationTime));
+    camera.target = position.map((value, index) => value + cameraGoal.focusOffset[index]);
+    camera.focusOffset = null;
+  }
   bodyPanel.hidden = true;
   focusName = null;
   window.focusRadius = 0;
@@ -336,6 +344,7 @@ function openBody(name) {
   surfaceText = "";
   const jd = julianDay(simulationTime), radius = bodyRadius(name);
   window.focusRadius = radius;
+  camera.focusOffset = [0, 0, 0];
   camera.target = bodyPoint(name, jd);
   camera.distance = radius * (name === "태양" ? 7 : 8);
   if (MOONS[name]) {
@@ -368,6 +377,8 @@ ${bodySources(name)}`;
 function openAsteroidBelt() {
   choosePlanet(null);
   focusName = null;
+  window.focusRadius = 0;
+  camera.focusOffset = null;
   camera.target = [2.8 * Math.cos(2.4), 2.8 * Math.sin(2.4), 0];
   camera.distance = 2.8 / 3;
   bodyPanel.innerHTML = `<button class="planet-info-close" type="button" aria-label="닫기">×</button><strong>소행성대 · 실제 탐사선 사진</strong>

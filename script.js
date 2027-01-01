@@ -54,7 +54,7 @@ const CAMERA_DISTANCE_LIMITS = [0.00005, 1e6];
 const CAMERA_WORLD_LIMIT = 1e6;
 const WASD_MIN_SPEED_AU_PER_SECOND = 1;
 const WASD_MAX_SPEED_AU_PER_SECOND = 20;
-const WASD_SPEED_DISTANCE_LIMITS = [2, 500];
+const WASD_PLANET_DISTANCE_LIMITS = [0.5, 50];
 let cameraCurrent = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 let cameraGoal = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 const camera = new Proxy(cameraCurrent, {
@@ -93,6 +93,7 @@ let countryDataFailed = false;
 let activeProjectionFrame = null;
 const movementKeys = new Set();
 const MOVEMENT_KEY_CODES = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+const MOVEMENT_EDITABLE_SELECTOR = "input:not([type='range']), select, textarea, [contenteditable='true']";
 let audioMuted = false;
 
 try {
@@ -796,6 +797,10 @@ function enterUniverse(nickname) {
   universeScreen.hidden = false;
   entered = true;
   document.body.classList.add("in-universe");
+  audioMuted = false;
+  if (Number(audioVolume.value) === 0) audioVolume.value = "18";
+  persistAudioSettings();
+  updateAudioLevel();
   startAmbientAudio();
   resize();
 }
@@ -803,7 +808,7 @@ function enterUniverse(nickname) {
 function updateCameraMovement(seconds) {
   if (seconds <= 0) return;
   if (document.activeElement instanceof HTMLElement
-    && document.activeElement.matches("input, select, textarea, button, [contenteditable='true']")) {
+    && document.activeElement.matches(MOVEMENT_EDITABLE_SELECTOR)) {
     movementKeys.clear();
   }
   const right = [-Math.sin(camera.yaw), Math.cos(camera.yaw), 0];
@@ -817,13 +822,27 @@ function updateCameraMovement(seconds) {
   }
   const length = Math.hypot(...direction);
   if (!length) return;
+  const cosPitch = Math.cos(cameraGoal.pitch);
+  const cameraEye = [
+    cameraGoal.target[0] + cameraGoal.distance * cosPitch * Math.cos(cameraGoal.yaw),
+    cameraGoal.target[1] + cameraGoal.distance * cosPitch * Math.sin(cameraGoal.yaw),
+    cameraGoal.target[2] + cameraGoal.distance * Math.sin(cameraGoal.pitch)
+  ];
+  const jd = julianDay(simulationTime);
+  let nearestPlanetDistance = Infinity;
+  for (const planet of planets) {
+    const position = currentPosition(planet, jd);
+    nearestPlanetDistance = Math.min(nearestPlanetDistance,
+      Math.hypot(...cameraEye.map((value, index) => value - position[index]))
+    );
+  }
   const zoomProgress = Math.max(0, Math.min(1,
-    (cameraGoal.distance - WASD_SPEED_DISTANCE_LIMITS[0])
-      / (WASD_SPEED_DISTANCE_LIMITS[1] - WASD_SPEED_DISTANCE_LIMITS[0])
+    (nearestPlanetDistance - WASD_PLANET_DISTANCE_LIMITS[0])
+      / (WASD_PLANET_DISTANCE_LIMITS[1] - WASD_PLANET_DISTANCE_LIMITS[0])
   ));
   const speed = WASD_MIN_SPEED_AU_PER_SECOND
     + (WASD_MAX_SPEED_AU_PER_SECOND - WASD_MIN_SPEED_AU_PER_SECOND) * zoomProgress;
-  if (selectedPlanet && cameraGoal.focusOffset) {
+  if ((selectedPlanet || window.focusRadius > 0) && cameraGoal.focusOffset) {
     cameraGoal.focusOffset = clampCameraPoint(cameraGoal.focusOffset.map((value, index) =>
       value + direction[index] / length * speed * seconds
     ));
@@ -1076,7 +1095,7 @@ sceneCanvas.addEventListener("wheel", (event) => {
 window.addEventListener("keydown", (event) => {
   if (!entered || !MOVEMENT_KEY_CODES.has(event.code)) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.target instanceof Element && event.target.closest("input, select, textarea, button, [contenteditable='true']")) return;
+  if (event.target instanceof Element && event.target.closest(MOVEMENT_EDITABLE_SELECTOR)) return;
   event.preventDefault();
   movementKeys.add(event.code);
 });

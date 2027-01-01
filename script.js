@@ -52,6 +52,7 @@ let lastFrameTime = null;
 const CAMERA_PITCH_LIMIT = 1.35;
 const CAMERA_DISTANCE_LIMITS = [0.00005, 1e6];
 const CAMERA_WORLD_LIMIT = 1e6;
+const WASD_SPEED_AU_PER_SECOND = 1.2;
 let cameraCurrent = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 let cameraGoal = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 const camera = new Proxy(cameraCurrent, {
@@ -803,7 +804,7 @@ function updateCameraMovement(seconds) {
   }
   const length = Math.hypot(...direction);
   if (!length) return;
-  const speed = Math.max(0.005, Math.min(0.8, camera.distance * 0.055));
+  const speed = WASD_SPEED_AU_PER_SECOND;
   if (selectedPlanet && cameraGoal.focusOffset) {
     cameraGoal.focusOffset = clampCameraPoint(cameraGoal.focusOffset.map((value, index) =>
       value + direction[index] / length * speed * seconds

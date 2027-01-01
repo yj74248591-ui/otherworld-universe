@@ -52,7 +52,7 @@ let lastFrameTime = null;
 const CAMERA_PITCH_LIMIT = 1.35;
 const CAMERA_DISTANCE_LIMITS = [0.00005, 1e6];
 const CAMERA_WORLD_LIMIT = 1e6;
-const WASD_MIN_SPEED_AU_PER_SECOND = 3;
+const WASD_MIN_SPEED_AU_PER_SECOND = 1;
 const WASD_MAX_SPEED_AU_PER_SECOND = 20;
 const WASD_SPEED_DISTANCE_LIMITS = [2, 500];
 let cameraCurrent = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
@@ -115,26 +115,37 @@ function persistAudioSettings() {
 }
 
 function updateAudioLevel() {
-  ambientAudio.volume = Number(audioVolume.value) / 100;
-  ambientAudio.muted = audioMuted || Number(audioVolume.value) === 0;
-  audioMute.textContent = audioMuted ? "음악 켜기" : "음악 끄기";
-  audioMute.setAttribute("aria-pressed", String(audioMuted));
+  const volume = Number(audioVolume.value);
+  ambientAudio.volume = volume / 100;
+  ambientAudio.muted = audioMuted || volume === 0;
+  const audioOff = audioMuted || volume === 0;
+  audioMute.textContent = audioOff || ambientAudio.paused ? "음악 켜기" : "음악 끄기";
+  audioMute.setAttribute("aria-pressed", String(audioOff));
 }
 
 async function startAmbientAudio() {
-  if (audioMuted || Number(audioVolume.value) === 0) return;
   updateAudioLevel();
+  if (audioMuted) {
+    audioStatus.textContent = "음악이 꺼져 있습니다. 음악 켜기를 눌러 재생하세요.";
+    return;
+  }
+  if (Number(audioVolume.value) === 0) {
+    audioStatus.textContent = "음량이 0입니다. 음량을 올려 재생하세요.";
+    return;
+  }
   try {
     await ambientAudio.play();
     audioStatus.textContent = "";
+    updateAudioLevel();
   } catch (error) {
-    audioStatus.textContent = "음악을 재생하지 못했습니다. 음악 켜기를 눌러 다시 시도해 주세요.";
+    audioStatus.textContent = error?.name === "NotAllowedError"
+      ? "자동 재생이 차단되었습니다. 음악 켜기를 눌러주세요."
+      : "음악 재생에 실패했습니다. 음악 켜기를 눌러 다시 시도하세요.";
     console.error("우주 배경 음악을 시작하지 못했습니다.", error);
+    updateAudioLevel();
   }
 }
 
-audioMute.textContent = audioMuted ? "음악 켜기" : "음악 끄기";
-audioMute.setAttribute("aria-pressed", String(audioMuted));
 updateAudioLevel();
 
 function setCanvasSize(canvas, context, width, height) {
@@ -807,8 +818,8 @@ function updateCameraMovement(seconds) {
   const length = Math.hypot(...direction);
   if (!length) return;
   const zoomProgress = Math.max(0, Math.min(1,
-    Math.log(Math.max(cameraGoal.distance, WASD_SPEED_DISTANCE_LIMITS[0]) / WASD_SPEED_DISTANCE_LIMITS[0])
-      / Math.log(WASD_SPEED_DISTANCE_LIMITS[1] / WASD_SPEED_DISTANCE_LIMITS[0])
+    (cameraGoal.distance - WASD_SPEED_DISTANCE_LIMITS[0])
+      / (WASD_SPEED_DISTANCE_LIMITS[1] - WASD_SPEED_DISTANCE_LIMITS[0])
   ));
   const speed = WASD_MIN_SPEED_AU_PER_SECOND
     + (WASD_MAX_SPEED_AU_PER_SECOND - WASD_MIN_SPEED_AU_PER_SECOND) * zoomProgress;
@@ -986,13 +997,23 @@ audioVolume.addEventListener("input", () => {
   updateAudioLevel();
 });
 audioMute.addEventListener("click", () => {
-  audioMuted = !audioMuted;
+  if (audioMuted || ambientAudio.paused || Number(audioVolume.value) === 0) {
+    audioMuted = false;
+    persistAudioSettings();
+    updateAudioLevel();
+    startAmbientAudio();
+    return;
+  }
+  audioMuted = true;
   persistAudioSettings();
-  if (!audioMuted) startAmbientAudio();
+  audioStatus.textContent = "음악이 꺼져 있습니다. 음악 켜기를 눌러 다시 재생할 수 있습니다.";
   updateAudioLevel();
 });
+ambientAudio.addEventListener("play", updateAudioLevel);
+ambientAudio.addEventListener("pause", updateAudioLevel);
 ambientAudio.addEventListener("error", () => {
-  audioStatus.textContent = "음악 파일을 불러오지 못했습니다.";
+  audioStatus.textContent = "음악 파일을 불러오지 못했습니다. 음악 켜기를 눌러 다시 시도하세요.";
+  updateAudioLevel();
 });
 sceneCanvas.addEventListener("contextmenu", (event) => event.preventDefault());
 sceneCanvas.addEventListener("pointerdown", (event) => {

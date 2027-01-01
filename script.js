@@ -21,6 +21,7 @@ const earthDataStatus = document.getElementById("earth-data-status");
 const audioVolume = document.getElementById("audio-volume");
 const audioMute = document.getElementById("audio-mute");
 const audioStatus = document.getElementById("audio-status");
+const ambientAudio = document.getElementById("ambient-audio");
 const photo = document.getElementById("planet-photo");
 const photoStatus = document.getElementById("planet-photo-status");
 const photoCredit = document.getElementById("planet-photo-credit");
@@ -89,8 +90,6 @@ let countryDataFailed = false;
 let activeProjectionFrame = null;
 const movementKeys = new Set();
 const MOVEMENT_KEY_CODES = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
-let audioContext = null;
-let audioMaster = null;
 let audioMuted = false;
 
 try {
@@ -113,67 +112,27 @@ function persistAudioSettings() {
 }
 
 function updateAudioLevel() {
-  if (audioMaster && audioContext) {
-    audioMaster.gain.setTargetAtTime(
-      audioMuted ? 0 : Number(audioVolume.value) / 100 * 0.96,
-      audioContext.currentTime,
-      0.45
-    );
-  }
+  ambientAudio.volume = Number(audioVolume.value) / 100;
+  ambientAudio.muted = audioMuted || Number(audioVolume.value) === 0;
   audioMute.textContent = audioMuted ? "음악 켜기" : "음악 끄기";
   audioMute.setAttribute("aria-pressed", String(audioMuted));
 }
 
-function startAmbientAudio() {
+async function startAmbientAudio() {
   if (audioMuted || Number(audioVolume.value) === 0) return;
+  updateAudioLevel();
   try {
-    if (!audioContext) {
-      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextConstructor) {
-        audioStatus.textContent = "이 브라우저는 Web Audio를 지원하지 않습니다.";
-        return;
-      }
-      audioContext = new AudioContextConstructor();
-      const filter = audioContext.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 420;
-      audioMaster = audioContext.createGain();
-      audioMaster.gain.value = 0;
-      filter.connect(audioMaster);
-      audioMaster.connect(audioContext.destination);
-      for (const [frequency, level] of [[55, 0.11], [82.41, 0.065], [110.2, 0.035]]) {
-        const oscillator = audioContext.createOscillator();
-        const voice = audioContext.createGain();
-        oscillator.type = "sine";
-        oscillator.frequency.value = frequency;
-        voice.gain.value = level;
-        oscillator.connect(voice);
-        voice.connect(filter);
-        oscillator.start();
-      }
-      const drift = audioContext.createOscillator();
-      const driftDepth = audioContext.createGain();
-      drift.frequency.value = 0.035;
-      driftDepth.gain.value = 115;
-      drift.connect(driftDepth);
-      driftDepth.connect(filter.frequency);
-      drift.start();
-    }
-    audioContext.resume().then(() => {
-      updateAudioLevel();
-      audioStatus.textContent = "";
-    }).catch((error) => {
-      audioStatus.textContent = "음악을 재생하지 못했습니다. 음악 켜기를 눌러 다시 시도해 주세요.";
-      console.error("우주 배경 음악을 시작하지 못했습니다.", error);
-    });
+    await ambientAudio.play();
+    audioStatus.textContent = "";
   } catch (error) {
-    audioStatus.textContent = "음악을 시작하지 못했습니다. 브라우저 오디오 설정을 확인해 주세요.";
-    console.error("우주 배경 음악을 준비하지 못했습니다.", error);
+    audioStatus.textContent = "음악을 재생하지 못했습니다. 음악 켜기를 눌러 다시 시도해 주세요.";
+    console.error("우주 배경 음악을 시작하지 못했습니다.", error);
   }
 }
 
 audioMute.textContent = audioMuted ? "음악 켜기" : "음악 끄기";
 audioMute.setAttribute("aria-pressed", String(audioMuted));
+updateAudioLevel();
 
 function setCanvasSize(canvas, context, width, height) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -844,7 +803,7 @@ function updateCameraMovement(seconds) {
   }
   const length = Math.hypot(...direction);
   if (!length) return;
-  const speed = Math.max(0.005, Math.min(0.7, camera.distance * 0.055));
+  const speed = Math.max(0.005, Math.min(0.8, camera.distance * 0.055));
   if (selectedPlanet && cameraGoal.focusOffset) {
     cameraGoal.focusOffset = clampCameraPoint(cameraGoal.focusOffset.map((value, index) =>
       value + direction[index] / length * speed * seconds
@@ -1023,6 +982,9 @@ audioMute.addEventListener("click", () => {
   persistAudioSettings();
   if (!audioMuted) startAmbientAudio();
   updateAudioLevel();
+});
+ambientAudio.addEventListener("error", () => {
+  audioStatus.textContent = "음악 파일을 불러오지 못했습니다.";
 });
 sceneCanvas.addEventListener("contextmenu", (event) => event.preventDefault());
 sceneCanvas.addEventListener("pointerdown", (event) => {

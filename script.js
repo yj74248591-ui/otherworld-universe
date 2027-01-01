@@ -676,6 +676,7 @@ function findCountryCode(longitude, latitude) {
 }
 
 function choosePlanet(planet) {
+  if (planet) movementKeys.clear();
   selectedPlanet = planet;
   selectedSurface = null;
   renderer?.setSelectedCountry(null);
@@ -805,8 +806,17 @@ function enterUniverse(nickname) {
   resize();
 }
 
+function planetDetailPanelOpen() {
+  return selectedPlanet !== null
+    || document.querySelector("#universe-screen > .planet-tooltip:not([hidden])") !== null;
+}
+
 function updateCameraMovement(seconds) {
   if (seconds <= 0) return;
+  if (planetDetailPanelOpen()) {
+    movementKeys.clear();
+    return;
+  }
   if (document.activeElement instanceof HTMLElement
     && document.activeElement.matches(MOVEMENT_EDITABLE_SELECTOR)) {
     movementKeys.clear();
@@ -975,18 +985,11 @@ document.getElementById("nickname-form").addEventListener("submit", (event) => {
   enterUniverse(nickname);
 });
 document.getElementById("planet-info-close").addEventListener("click", () => {
-  const retainedTarget = camera.target.slice();
-  const retainedYaw = camera.yaw;
-  const retainedPitch = camera.pitch;
-  const retainedDistance = camera.distance;
+  movementKeys.clear();
   selectedPlanet = null;
   selectedSurface = null;
   renderer?.setSelectedCountry(null);
   camera.focusOffset = null;
-  camera.target = retainedTarget;
-  camera.yaw = retainedYaw;
-  camera.pitch = retainedPitch;
-  camera.distance = retainedDistance;
   updateTooltip(null);
 });
 rateSelect.addEventListener("change", () => {
@@ -1094,6 +1097,10 @@ sceneCanvas.addEventListener("wheel", (event) => {
 
 window.addEventListener("keydown", (event) => {
   if (!entered || !MOVEMENT_KEY_CODES.has(event.code)) return;
+  if (planetDetailPanelOpen()) {
+    movementKeys.clear();
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target instanceof Element && event.target.closest(MOVEMENT_EDITABLE_SELECTOR)) return;
   event.preventDefault();

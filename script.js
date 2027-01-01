@@ -53,9 +53,10 @@ const CAMERA_PITCH_LIMIT = 1.35;
 const CAMERA_DISTANCE_LIMITS = [0.00005, 1e6];
 const CAMERA_WORLD_LIMIT = 1e6;
 const WASD_BASE_SPEED_AU_PER_SECOND = 1.2;
-const WASD_ZOOM_REFERENCE_DISTANCE_AU = 72;
-const WASD_ZOOM_SPEED_RANGE = 0.65;
-const WASD_ZOOM_RESPONSE_LOG2 = 3;
+const WASD_REFERENCE_PLANET_DISTANCE_AU = 72;
+const WASD_MIN_PLANET_DISTANCE_AU = 1e-6;
+const WASD_DISTANCE_SPEED_RANGE = 0.65;
+const WASD_DISTANCE_RESPONSE_LOG2 = 3;
 let cameraCurrent = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 let cameraGoal = { target: [0, 0, 0], yaw: -0.48, pitch: 1.08, distance: 72, focusOffset: null };
 const camera = new Proxy(cameraCurrent, {
@@ -790,6 +791,22 @@ function enterUniverse(nickname) {
   resize();
 }
 
+function distanceToRelevantPlanet() {
+  const eye = createProjectionFrame(window.innerWidth, window.innerHeight).eye;
+  const jd = julianDay(simulationTime);
+  const candidates = selectedPlanet ? [selectedPlanet] : planets;
+  let nearestDistance = Infinity;
+  for (const planet of candidates) {
+    const position = currentPosition(planet, jd);
+    nearestDistance = Math.min(nearestDistance, Math.hypot(
+      eye[0] - position[0],
+      eye[1] - position[1],
+      eye[2] - position[2]
+    ));
+  }
+  return Math.max(WASD_MIN_PLANET_DISTANCE_AU, nearestDistance);
+}
+
 function updateCameraMovement(seconds) {
   if (seconds <= 0) return;
   if (document.activeElement instanceof HTMLElement
@@ -807,9 +824,9 @@ function updateCameraMovement(seconds) {
   }
   const length = Math.hypot(...direction);
   if (!length) return;
-  const zoomOffset = Math.log2(Math.max(camera.distance, CAMERA_DISTANCE_LIMITS[0]) / WASD_ZOOM_REFERENCE_DISTANCE_AU);
-  const zoomMultiplier = 1 + WASD_ZOOM_SPEED_RANGE * Math.tanh(zoomOffset / WASD_ZOOM_RESPONSE_LOG2);
-  const speed = WASD_BASE_SPEED_AU_PER_SECOND * zoomMultiplier;
+  const distanceOffset = Math.log2(distanceToRelevantPlanet() / WASD_REFERENCE_PLANET_DISTANCE_AU);
+  const distanceMultiplier = 1 + WASD_DISTANCE_SPEED_RANGE * Math.tanh(distanceOffset / WASD_DISTANCE_RESPONSE_LOG2);
+  const speed = WASD_BASE_SPEED_AU_PER_SECOND * distanceMultiplier;
   if (selectedPlanet && cameraGoal.focusOffset) {
     cameraGoal.focusOffset = clampCameraPoint(cameraGoal.focusOffset.map((value, index) =>
       value + direction[index] / length * speed * seconds

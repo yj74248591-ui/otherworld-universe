@@ -22,7 +22,10 @@ style.textContent = `
   #moon-exit:hover { background:#29252f; }
   #moon-center-dot { position:absolute; top:50%; left:50%; width:4px; height:4px; border-radius:50%; background:#fff; box-shadow:0 0 5px #fff; transform:translate(-50%,-50%); }
   #moon-notice { position:absolute; top:82px; left:24px; color:#bdb5a9; font-size:10px; text-shadow:0 1px 4px #000; }
-  @media(max-width:650px) { #moon-topline{top:10px;left:10px} #moon-exit{top:10px;right:10px} #moon-readout{left:10px;bottom:10px} #moon-controls{right:10px;bottom:10px;max-width:180px;font-size:9px} #moon-notice{top:74px;left:10px;max-width:70vw} }
+  #moon-network { position:absolute; top:105px; left:24px; padding:8px 11px; border:1px solid #ffffff22; background:#09090bd9; color:#c9c3b9; font:10px/1.6 'DM Mono',monospace; }
+  #moon-network[data-state='online'] { color:#9ce5b0; }
+  #moon-network[data-state='error'] { color:#f0b1a8; }
+  @media(max-width:650px) { #moon-topline{top:10px;left:10px} #moon-exit{top:10px;right:10px} #moon-readout{left:10px;bottom:10px} #moon-controls{right:10px;bottom:10px;max-width:180px;font-size:9px} #moon-notice{top:74px;left:10px;max-width:70vw} #moon-network{top:110px;left:10px} }
 `;
 document.head.append(style);
 
@@ -34,6 +37,7 @@ world.innerHTML = `
   <div id="moon-hud">
     <div id="moon-topline"><strong>달 표면 탐사</strong><small>NEAR SIDE · 가상 탐사 구역</small></div>
     <div id="moon-notice">대기가 없는 달: 낮에도 검은 하늘 · 지구는 달 앞면에서만 관측 가능</div>
+    <div id="moon-network" data-state="offline">멀티플레이: 서버 주소 미설정 · 혼자 탐험 중</div>
     <div id="moon-readout">위치 <span id="moon-position">0 m / 0 m</span><br>이동 <span id="moon-speed">정지</span></div>
     <div id="moon-controls">W A S D 이동 · 마우스 시점<br>Shift 달리기 · 클릭하면 시점 고정<br>Esc 시점 해제 · 버튼으로 나가기</div>
     <div id="moon-center-dot"></div>
@@ -48,6 +52,10 @@ const velocity = new THREE.Vector3();
 const clock = new THREE.Clock();
 let playerX = 0, playerZ = 0;
 let earthObject = null;
+let multiplayerSocket = null;
+let multiplayerId = null;
+let networkAccumulator = 0;
+const remotePlayers = new Map();
 
 function seededRandom(seed) {
   let s = seed >>> 0;
@@ -120,23 +128,139 @@ function makeSkyObjects() {
   const ambient = new THREE.HemisphereLight(0x777b85,0x24211d,.34); scene.add(ambient);
   const sunlight = new THREE.DirectionalLight(0xffe8c7,3.0); sunlight.position.copy(sun.position); sunlight.castShadow=true; scene.add(sunlight);
 }
-function makeAvatar() {
-  avatar = new THREE.Group();
+function createAvatarGroup(displayName = '') {
+  const group = new THREE.Group();
   const suit = new THREE.MeshStandardMaterial({color:0xd8d6cf,roughness:.82,metalness:.05});
   const dark = new THREE.MeshStandardMaterial({color:0x252a31,roughness:.8});
   const gold = new THREE.MeshStandardMaterial({color:0x9b8050,metalness:.35,roughness:.5});
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(1.05,2.1,5,10),suit); torso.position.y=2.45; avatar.add(torso);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(.83,20,16),dark); helmet.position.y=4.35; avatar.add(helmet);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(1.05,2.1,5,10),suit); torso.position.y=2.45; group.add(torso);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(.83,20,16),dark); helmet.position.y=4.35; group.add(helmet);
   const visor = new THREE.Mesh(new THREE.SphereGeometry(.68,20,14,0,Math.PI*2,0,Math.PI*.52),new THREE.MeshStandardMaterial({color:0x8db6c7,metalness:.72,roughness:.18}));
-  visor.position.set(0,4.4,-.34); visor.rotation.x=-.22; avatar.add(visor);
+  visor.position.set(0,4.4,-.34); visor.rotation.x=-.22; group.add(visor);
   for(const side of [-1,1]) {
-    const leg=new THREE.Mesh(new THREE.BoxGeometry(.72,1.8,.78),suit); leg.position.set(side*.48,.95,0); avatar.add(leg);
-    const boot=new THREE.Mesh(new THREE.BoxGeometry(.78,.45,1.05),dark); boot.position.set(side*.48,.25,-.12); avatar.add(boot);
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.34,1.45,4,8),suit); arm.position.set(side*1.35,2.55,0); arm.rotation.z=side*.13; avatar.add(arm);
-    const pack=new THREE.Mesh(new THREE.BoxGeometry(.5,1.7,.8),gold); pack.position.set(side*.28,2.65,.62); avatar.add(pack);
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(.72,1.8,.78),suit); leg.position.set(side*.48,.95,0); group.add(leg);
+    const boot=new THREE.Mesh(new THREE.BoxGeometry(.78,.45,1.05),dark); boot.position.set(side*.48,.25,-.12); group.add(boot);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.34,1.45,4,8),suit); arm.position.set(side*1.35,2.55,0); arm.rotation.z=side*.13; group.add(arm);
+    const pack=new THREE.Mesh(new THREE.BoxGeometry(.5,1.7,.8),gold); pack.position.set(side*.28,2.65,.62); group.add(pack);
   }
+  if (displayName) {
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(8,8,12,.78)'; ctx.fillRect(10,18,492,92);
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.strokeRect(10,18,492,92);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(displayName.slice(0,20),256,66,460);
+    const texture = new THREE.CanvasTexture(canvas);
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+    label.scale.set(13,3.25,1); label.position.y=7.5; group.add(label);
+  }
+  return group;
+}
+function makeAvatar() {
+  avatar = createAvatarGroup();
   avatar.position.set(0,terrainHeight(0,0),0); scene.add(avatar);
 }
+function updateNetworkStatus(message, state = 'offline') {
+  const el = document.getElementById('moon-network');
+  if (!el) return;
+  el.dataset.state = state;
+  const count = remotePlayers.size + (multiplayerId ? 1 : 0);
+  el.textContent = state === 'online' ? `멀티플레이 연결됨 · 주변 ${count}명 · 표시 범위 100m` : message;
+}
+function updatePlayerCount() {
+  if (multiplayerId) updateNetworkStatus('', 'online');
+}
+function addRemotePlayer(data) {
+  if (!data || !data.id || data.id === multiplayerId) return;
+  let remote = remotePlayers.get(data.id);
+  if (!remote) {
+    const group = createAvatarGroup(String(data.name || '탐험가'));
+    scene.add(group);
+    remote = { group, targetX: Number(data.x)||0, targetZ: Number(data.z)||0, targetYaw: Number(data.yaw)||0 };
+    remotePlayers.set(data.id, remote);
+  }
+  remote.targetX = Number(data.x)||0;
+  remote.targetZ = Number(data.z)||0;
+  remote.targetYaw = Number(data.yaw)||0;
+  updatePlayerCount();
+}
+function removeRemotePlayer(id) {
+  const remote = remotePlayers.get(id);
+  if (!remote) return;
+  scene.remove(remote.group);
+  remote.group.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const material of materials) { material.map?.dispose(); material.dispose(); }
+    }
+  });
+  remotePlayers.delete(id);
+  updatePlayerCount();
+}
+function clearRemotePlayers() {
+  for (const id of [...remotePlayers.keys()]) removeRemotePlayer(id);
+}
+function handleMultiplayerMessage(event) {
+  let data;
+  try { data = JSON.parse(event.data); } catch { return; }
+  if (data.type === 'connected') {
+    const name = localStorage.getItem('otherworldNickname') || document.getElementById('explorer-name')?.textContent || '탐험가';
+    multiplayerSocket?.send(JSON.stringify({ type:'hello', name }));
+  } else if (data.type === 'welcome') {
+    multiplayerId = data.id;
+    if (Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.z))) {
+      playerX = Number(data.x); playerZ = Number(data.z);
+      if (avatar) avatar.position.set(playerX, terrainHeight(playerX, playerZ), playerZ);
+    }
+    for (const player of data.players || []) addRemotePlayer(player);
+    updateNetworkStatus('', 'online');
+  } else if (data.type === 'player:join' || data.type === 'player:state') {
+    addRemotePlayer(data.player);
+  } else if (data.type === 'player:leave') {
+    removeRemotePlayer(data.id);
+  } else if (data.type === 'error') {
+    updateNetworkStatus(data.message || '멀티플레이 접속 제한', 'error');
+  }
+}
+function connectMultiplayer() {
+  const endpoint = window.OTHERWORLD_MULTIPLAYER_URL;
+  if (!endpoint || !/^wss:\/\//i.test(endpoint)) {
+    updateNetworkStatus('멀티플레이: 서버 주소 미설정 · 혼자 탐험 중', 'offline');
+    return;
+  }
+  try {
+    multiplayerSocket = new WebSocket(endpoint);
+    multiplayerSocket.addEventListener('open', () => updateNetworkStatus('멀티플레이 서버에 접속됨 · 참가자 확인 중', 'online'));
+    multiplayerSocket.addEventListener('message', handleMultiplayerMessage);
+    multiplayerSocket.addEventListener('error', () => updateNetworkStatus('멀티플레이 연결 오류 · 혼자 탐험 중', 'error'));
+    multiplayerSocket.addEventListener('close', () => {
+      multiplayerId = null;
+      clearRemotePlayers();
+      updateNetworkStatus('멀티플레이 연결 종료 · 혼자 탐험 중', 'offline');
+    });
+  } catch (error) {
+    console.warn('멀티플레이 연결을 시작하지 못했습니다.', error);
+    updateNetworkStatus('멀티플레이 연결 실패 · 혼자 탐험 중', 'error');
+  }
+}
+function disconnectMultiplayer() {
+  if (multiplayerSocket) {
+    multiplayerSocket.close(1000, 'Leaving Moon');
+    multiplayerSocket = null;
+  }
+  multiplayerId = null;
+  clearRemotePlayers();
+  updateNetworkStatus('멀티플레이 종료 · 혼자 탐험 중', 'offline');
+}
+function sendNetworkState(dt) {
+  networkAccumulator += dt;
+  if (networkAccumulator < .5) return;
+  networkAccumulator = 0;
+  if (!multiplayerId || multiplayerSocket?.readyState !== WebSocket.OPEN) return;
+  multiplayerSocket.send(JSON.stringify({ type:'state', x:playerX, z:playerZ, yaw:avatar.rotation.y }));
+}
+
 function initWorld() {
   if(renderer) return;
   renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -185,6 +309,14 @@ function animate(){
   camera.lookAt(target.clone().addScaledVector(lookDir,8));
   document.getElementById('moon-position').textContent=`${playerX.toFixed(1)} m / ${playerZ.toFixed(1)} m`;
   document.getElementById('moon-speed').textContent=moving?(speed===12?'달리기':'걷기'):'정지';
+  sendNetworkState(dt);
+  for (const remote of remotePlayers.values()) {
+    remote.group.position.x += (remote.targetX - remote.group.position.x) * Math.min(1, dt * 8);
+    remote.group.position.z += (remote.targetZ - remote.group.position.z) * Math.min(1, dt * 8);
+    remote.group.position.y = terrainHeight(remote.group.position.x, remote.group.position.z);
+    const yawDelta = Math.atan2(Math.sin(remote.targetYaw - remote.group.rotation.y), Math.cos(remote.targetYaw - remote.group.rotation.y));
+    remote.group.rotation.y += yawDelta * Math.min(1, dt * 8);
+  }
   renderer.render(scene,camera);
 }
 function enterMoon(){
@@ -192,11 +324,11 @@ function enterMoon(){
   const universe=document.getElementById('universe-screen');
   if(universe) universe.style.visibility='hidden';
   world.classList.add('is-active');
-  running=true; clock.start(); animate();
+  running=true; networkAccumulator=0; clock.start(); connectMultiplayer(); animate();
   document.getElementById('moon-position').textContent=`${playerX.toFixed(1)} m / ${playerZ.toFixed(1)} m`;
 }
 function exitMoon(){
-  running=false; cancelAnimationFrame(animationFrame);
+  running=false; cancelAnimationFrame(animationFrame); disconnectMultiplayer();
   if(document.pointerLockElement)document.exitPointerLock?.();
   world.classList.remove('is-active');
   const universe=document.getElementById('universe-screen');

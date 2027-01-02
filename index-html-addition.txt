@@ -1,0 +1,3 @@
+<!-- Keep the existing renderer.js, script.js, and extras.js tags unchanged. -->
+<script src="moon-multiplayer-config.js?v=1"></script>
+<script type="module" src="moon-exploration.js?v=moon-multiplayer-1"></script>

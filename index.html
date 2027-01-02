@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=motion-controls-3" />
+    <link rel="stylesheet" href="styles.css?v=solar-audio-controls-1" />
   </head>
   <body>
     <div class="noise"></div>
@@ -34,10 +34,16 @@
       </header>
 
       <div class="audio-controls" aria-label="우주 배경 음악">
-        <button id="audio-mute" type="button" aria-pressed="false">음악 끄기</button>
-        <label for="audio-volume">음량</label>
+        <button id="audio-mute" type="button" aria-label="우주 배경 음악" aria-pressed="false" title="음악 끄기">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 9v6h4l5 4V5L8 9H4z"></path>
+            <path class="audio-waves" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"></path>
+            <path class="audio-muted-mark" d="m16 9 5 6m0-6-5 6"></path>
+          </svg>
+        </button>
+        <label class="visually-hidden" for="audio-volume">음량</label>
         <input id="audio-volume" type="range" min="0" max="100" value="18" aria-label="우주 배경 음악 음량" />
-        <small id="audio-status" role="status" aria-live="polite"></small>
+        <small id="audio-status" class="visually-hidden" role="status" aria-live="polite"></small>
       </div>
       <audio id="ambient-audio" src="assets/audio/성간여행_웅장.mp3" preload="none" loop></audio>
 
@@ -123,7 +129,7 @@
     </section>
 
     <script src="renderer.js?v=country-outline-1"></script>
-    <script src="script.js?v=motion-controls-11"></script>
-    <script src="extras.js?v=free-body-camera-1"></script>
+    <script src="script.js?v=motion-controls-12"></script>
+    <script src="extras.js?v=solar-occultation-1"></script>
   </body>
 </html>

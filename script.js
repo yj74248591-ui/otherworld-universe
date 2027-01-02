@@ -120,18 +120,17 @@ function updateAudioLevel() {
   ambientAudio.volume = volume / 100;
   ambientAudio.muted = audioMuted || volume === 0;
   const audioOff = audioMuted || volume === 0;
-  audioMute.textContent = audioOff || ambientAudio.paused ? "음악 켜기" : "음악 끄기";
-  audioMute.setAttribute("aria-pressed", String(audioOff));
+  const action = audioOff || ambientAudio.paused ? "음악 켜기" : "음악 끄기";
+  audioMute.title = action;
+  audioMute.setAttribute("aria-pressed", String(!audioOff && !ambientAudio.paused));
+  audioVolume.style.setProperty("--audio-volume-percent", `${volume}%`);
 }
 
 async function startAmbientAudio() {
+  ambientAudio.loop = true;
   updateAudioLevel();
-  if (audioMuted) {
-    audioStatus.textContent = "음악이 꺼져 있습니다. 음악 켜기를 눌러 재생하세요.";
-    return;
-  }
-  if (Number(audioVolume.value) === 0) {
-    audioStatus.textContent = "음량이 0입니다. 음량을 올려 재생하세요.";
+  if (audioMuted || Number(audioVolume.value) === 0) {
+    audioStatus.textContent = "";
     return;
   }
   try {
@@ -139,14 +138,13 @@ async function startAmbientAudio() {
     audioStatus.textContent = "";
     updateAudioLevel();
   } catch (error) {
-    audioStatus.textContent = error?.name === "NotAllowedError"
-      ? "자동 재생이 차단되었습니다. 음악 켜기를 눌러주세요."
-      : "음악 재생에 실패했습니다. 음악 켜기를 눌러 다시 시도하세요.";
+    audioStatus.textContent = "우주 배경 음악 재생을 시작하지 못했습니다.";
     console.error("우주 배경 음악을 시작하지 못했습니다.", error);
     updateAudioLevel();
   }
 }
 
+ambientAudio.loop = true;
 updateAudioLevel();
 
 function setCanvasSize(canvas, context, width, height) {
@@ -739,13 +737,13 @@ function drawScene() {
   }
   activeProjectionFrame = createProjectionFrame(width, height);
   for (const planet of planets) drawOrbit(sceneContext, planet, jd, width, height);
-  drawSun(sceneContext, width, height);
   projectedPlanets = planets.map((planet) => {
     const point = currentPosition(planet, jd);
     const projected = project(point, width, height);
     const planetRadius = visualRadiusAt(planet, jd);
     return { planet, point, planetRadius, ...projected, radius: Math.max(11, planetRadius * projected.perspective) };
   });
+  drawSun(sceneContext, width, height);
   if (renderer) {
     try {
       renderer.render(projectedPlanets.map(({ planet, point, planetRadius }) => ({
@@ -1028,13 +1026,16 @@ audioMute.addEventListener("click", () => {
   }
   audioMuted = true;
   persistAudioSettings();
-  audioStatus.textContent = "음악이 꺼져 있습니다. 음악 켜기를 눌러 다시 재생할 수 있습니다.";
+  audioStatus.textContent = "";
   updateAudioLevel();
 });
 ambientAudio.addEventListener("play", updateAudioLevel);
 ambientAudio.addEventListener("pause", updateAudioLevel);
+ambientAudio.addEventListener("ended", () => {
+  if (!audioMuted && Number(audioVolume.value) > 0) startAmbientAudio();
+});
 ambientAudio.addEventListener("error", () => {
-  audioStatus.textContent = "음악 파일을 불러오지 못했습니다. 음악 켜기를 눌러 다시 시도하세요.";
+  audioStatus.textContent = "우주 배경 음악 파일을 불러오지 못했습니다.";
   updateAudioLevel();
 });
 sceneCanvas.addEventListener("contextmenu", (event) => event.preventDefault());

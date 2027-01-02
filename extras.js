@@ -62,6 +62,17 @@ drawSun = function (context, width, height) {
   context.beginPath(); context.arc(c.x, c.y, r * 1.8, 0, 2 * Math.PI); context.arc(c.x, c.y, r, 0, 2 * Math.PI, true); context.fill();
   context.fillStyle = "#f5ddb3";
   context.font = '11px "DM Mono", "Malgun Gothic", sans-serif';
+  context.save();
+  context.globalCompositeOperation = "destination-out";
+  for (const item of projectedPlanets) {
+    const planetRadius = item.planetRadius * item.perspective;
+    if (item.depth <= 0 || item.depth >= c.depth
+      || Math.hypot(item.x - c.x, item.y - c.y) > r + planetRadius) continue;
+    context.beginPath();
+    context.arc(item.x, item.y, Math.max(1, planetRadius), 0, 2 * Math.PI);
+    context.fill();
+  }
+  context.restore();
 };
 
 /* 위성: 거리는 보이도록 줄임. [행성, 표시 거리(행성 반지름 배), 공전일, 반지름 km, 질량(지구=1), 중력, 평균 기온, 하루(시간), 속도 km/s, 실제 거리 km, NASA 사진, 출처] */
@@ -155,6 +166,11 @@ let nameBoxes = [];
 function drawNames(jd) {
   const ctx = sceneContext, width = window.innerWidth, height = window.innerHeight;
   nameBoxes = [];
+  const sun = project([0, 0, 0], width, height);
+  const sunRadius = sun.depth > 0 ? Math.max(6, SUN_RADIUS * sun.perspective) : 0;
+  const occludedBySun = (projected, radius) => sun.depth > 0
+    && projected.depth > sun.depth
+    && Math.hypot(projected.x - sun.x, projected.y - sun.y) <= sunRadius + radius;
   ctx.save();
   ctx.textAlign = "center";
   ctx.font = '12px "Malgun Gothic", sans-serif';
@@ -166,19 +182,22 @@ function drawNames(jd) {
   };
   const above = (text, point, radius, color, go) => {
     const p = project(point, width, height);
-    if (p.depth <= 0 || p.x < 0 || p.x > width || p.y < 0 || p.y > height) return;
+    if (p.depth <= 0 || occludedBySun(p, radius * p.perspective)
+      || p.x < 0 || p.x > width || p.y < 0 || p.y > height) return;
     write(text, p.x, Math.max(14, p.y - radius * p.perspective - 7), color, go);
   };
   above("태양", [0, 0, 0], SUN_RADIUS, "#f5ddb3", () => openBody("태양"));
   for (const item of projectedPlanets) {
-    if (item.depth > 0 && item.planetRadius * item.perspective < 3) {
+    const planetScreenRadius = item.planetRadius * item.perspective;
+    const hiddenBySun = occludedBySun(item, planetScreenRadius);
+    if (!hiddenBySun && item.depth > 0 && planetScreenRadius < 3) {
       ctx.fillStyle = item.planet.color;
       ctx.beginPath(); ctx.arc(item.x, item.y, 3, 0, 2 * Math.PI); ctx.fill();
     }
-    above(item.planet.name, item.point, item.planetRadius, "#f5f0ff", () => choosePlanet(item.planet));
+    if (!hiddenBySun) above(item.planet.name, item.point, item.planetRadius, "#f5f0ff", () => choosePlanet(item.planet));
   }
   above("명왕성", currentPosition(pluto, jd), bodyRadius("명왕성"), "#d9c3a5", () => openBody("명왕성"));
-  const sun = project([0, 0, 0], width, height), slots = {};
+  const slots = {};
   for (const [name, [key]] of Object.entries(MOONS)) {
     const host = projectedPlanets.find((item) => item.planet.key === key);
     const p = project(bodyPoint(name, jd), width, height);

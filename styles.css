@@ -181,23 +181,79 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
   right: 28px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 6px 9px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 8px;
   color: #c9c3d2;
   font-size: 9px;
 }
 .audio-controls button {
-  padding: 5px 7px;
-  border: 1px solid rgba(226,214,245,.18);
-  background: rgba(255,255,255,.035);
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 3px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
   color: #e4d9f2;
-  font: 9px "Manrope", "Malgun Gothic", sans-serif;
   cursor: pointer;
 }
-.audio-controls button:hover { border-color: rgba(226,214,245,.5); }
-.audio-controls input[type="range"] { width: 82px; min-height: auto; accent-color: #c6b1e3; }
-.audio-controls small { max-width: 120px; color: #cba3a3; font-size: 8px; }
+.audio-controls button:hover { background: rgba(255,255,255,.08); }
+.audio-controls button:focus-visible { outline: 1px solid #c6b1e3; outline-offset: 2px; }
+.audio-controls button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.audio-controls button svg > path:first-child { fill: currentColor; stroke: none; }
+.audio-muted-mark { display: none; }
+.audio-controls button[aria-pressed="true"] .audio-waves { display: none; }
+.audio-controls button[aria-pressed="true"] .audio-muted-mark { display: initial; }
+.audio-controls input[type="range"] {
+  width: 92px;
+  height: 18px;
+  min-height: auto;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.audio-controls input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #c6b1e3 0%, #c6b1e3 var(--audio-volume-percent, 18%), rgba(226,214,245,.24) var(--audio-volume-percent, 18%), rgba(226,214,245,.24) 100%);
+}
+.audio-controls input[type="range"]::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #c6b1e3 0%, #c6b1e3 var(--audio-volume-percent, 18%), rgba(226,214,245,.24) var(--audio-volume-percent, 18%), rgba(226,214,245,.24) 100%);
+}
+.audio-controls input[type="range"]::-webkit-slider-thumb {
+  width: 9px;
+  height: 9px;
+  margin-top: -3px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: #eee6f8;
+}
+.audio-controls input[type="range"]::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: #eee6f8;
+}
+.audio-controls input[type="range"]:focus-visible { outline: 1px solid #c6b1e3; outline-offset: 2px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
 .scene-hint {
   position: absolute;
   top: 55%;

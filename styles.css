@@ -204,8 +204,8 @@ body.in-universe .landing { opacity: 0; transform: scale(1.015); pointer-events:
 .audio-controls button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .audio-controls button svg > path:first-child { fill: currentColor; stroke: none; }
 .audio-muted-mark { display: none; }
-.audio-controls button[aria-pressed="true"] .audio-waves { display: none; }
-.audio-controls button[aria-pressed="true"] .audio-muted-mark { display: initial; }
+.audio-controls button:not([aria-pressed="true"]) .audio-waves { display: none; }
+.audio-controls button:not([aria-pressed="true"]) .audio-muted-mark { display: initial; }
 .audio-controls input[type="range"] {
   width: 92px;
   height: 18px;
